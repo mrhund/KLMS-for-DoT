@@ -154,6 +154,7 @@
                                 <div class="mr-2 mb-2 checkin-user-select">{{ form_widget(form.user) }}</div>
                                 {{ form_widget(form.assign, {'attr': {'class': 'btn btn-sm btn-primary checkin-action-btn mr-2 mb-2'}, 'label': 'Ticket zuweisen'}) }}
                             {% endif %}
+                            {% if form.confirm_data is defined %}{{ form_widget(form.confirm_data, {'attr': {'class': 'btn btn-sm btn-primary checkin-action-btn mr-2 mb-2'}, 'label': 'Daten geprüft'}) }}{% endif %}
                             {% if form.punch is defined %}{{ form_widget(form.punch, {'attr': {'class': 'btn btn-sm btn-primary checkin-action-btn mr-2 mb-2'}, 'label': 'Ticket checkin'}) }}{% endif %}
                             {% if form.unpunch is defined %}{{ form_widget(form.unpunch, {'attr': {'class': 'btn btn-sm btn-primary checkin-action-btn mr-2 mb-2'}, 'label': 'Ticket checkout'}) }}{% endif %}
                             {% if form._token is defined %}{{ form_widget(form._token) }}{% endif %}
