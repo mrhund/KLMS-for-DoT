@@ -34,11 +34,12 @@ class PaymentController extends AbstractController
     private const FORM_FREE_TICKET = 'ticket_free';
     private const FORM_REGISTER_TICKET = 'ticket_register';
     private const FORM_MODIFY_TICKET = 'ticket_modify';
-    private const REDIRECT_ROUTES = ['admin_payment', 'admin_payment_quick_checkin', 'admin_payment_desktop_checkin'];
+    private const REDIRECT_ROUTES = ['admin_payment', 'admin_payment_desktop_checkin'];
 
     private readonly TicketService $ticketService;
     private readonly UserService $userService;
     private readonly SeatmapService $seatmapService;
+    private readonly IdmManager $idmManager;
     private readonly IdmRepository $userRepo;
     private readonly TicketRepository $ticketRepository;
     private readonly FormFactoryInterface $formFactory;
@@ -53,6 +54,7 @@ class PaymentController extends AbstractController
         $this->ticketService = $ticketService;
         $this->userService = $userService;
         $this->seatmapService = $seatmapService;
+        $this->idmManager = $idmManager;
         $this->userRepo = $idmManager->getRepository(User::class);
         $this->ticketRepository = $ticketRepository;
         $this->formFactory = $formFactory;
@@ -105,7 +107,7 @@ class PaymentController extends AbstractController
             ->getForm();
     }
 
-    private function createTicketModificationForm(Ticket $ticket, string $redirectRoute = 'admin_payment'): FormInterface
+    private function createTicketModificationForm(Ticket $ticket, string $redirectRoute = 'admin_payment', ?User $unconfirmedUser = null): FormInterface
     {
         $form = $this->formFactory->createNamedBuilder(self::FORM_MODIFY_TICKET, FormType::class)
             ->setAction($this->generateUrl('admin_payment_update', [
@@ -130,6 +132,9 @@ class PaymentController extends AbstractController
                 if ($can_delete_ticket) $form->add('delete', SubmitType::class);
                 break;
         }
+        if ($unconfirmedUser !== null && !$unconfirmedUser->getPersonalDataConfirmed()) {
+            $form->add('confirm_data', SubmitType::class);
+        }
         return $form->getForm();
     }
 
@@ -144,12 +149,6 @@ class PaymentController extends AbstractController
             $redirectRoute,
             $redirectRoute === 'admin_payment_desktop_checkin' ? ['q' => $ticket->getCode()] : []
         );
-    }
-
-    #[Route(path: '/quick-checkin', name: '_quick_checkin', methods: ['GET'])]
-    public function quickCheckin(): Response
-    {
-        return $this->render('admin/payment/checkin.html.twig');
     }
 
     #[Route(path: '/desktop-checkin', name: '_desktop_checkin', methods: ['GET'])]
@@ -209,7 +208,7 @@ class PaymentController extends AbstractController
             'seats' => $seats,
             'seatNames' => $seatNames,
             'addons' => $addons,
-            'form' => $ticket ? $this->createTicketModificationForm($ticket, 'admin_payment_desktop_checkin')->createView() : null,
+            'form' => $ticket ? $this->createTicketModificationForm($ticket, 'admin_payment_desktop_checkin', $user)->createView() : null,
             'searchQuery' => $query,
             'searchResults' => $searchResults,
             'checkedInCount' => $this->ticketService->countPunchedTickets(),
@@ -292,10 +291,12 @@ class PaymentController extends AbstractController
             $redirectRoute = 'admin_payment';
         }
 
-        $form = $this->createTicketModificationForm($ticket, $redirectRoute);
+        $unconfirmedUser = $redirectRoute === 'admin_payment_desktop_checkin' ? $this->ticketService->userByTicket($ticket) : null;
+        $form = $this->createTicketModificationForm($ticket, $redirectRoute, $unconfirmedUser);
         $form->handleRequest($request);
         $id = $ticket->getId();
         $error = null;
+        $successMessage = null;
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 switch (true) {
@@ -320,6 +321,20 @@ class PaymentController extends AbstractController
                     case self::clickedIfExists($form, 'unpunch'):
                         $this->ticketService->unpunchTicket($ticket);
                         break;
+                    case self::clickedIfExists($form, 'confirm_data'):
+                        $user = $this->ticketService->userByTicket($ticket);
+                        if (empty($user)) {
+                            $error = "Kein User zugeordnet.";
+                        } elseif ($user->getNickname() === null || $user->getFirstname() === null || $user->getSurname() === null
+                            || $user->getBirthdate() === null || $user->getGender() === null) {
+                            $error = "Daten sind nicht vollständig, bitte zuerst ergänzen.";
+                        } else {
+                            $user->setPersonalDataConfirmed(true);
+                            $this->idmManager->persist($user);
+                            $this->idmManager->flush();
+                            $successMessage = "Daten als geprüft markiert.";
+                        }
+                        break;
                     case self::clickedIfExists($form, 'delete'):
                         $this->ticketService->deleteTicket($ticket);
                         break;
@@ -334,7 +349,7 @@ class PaymentController extends AbstractController
             if ($error !== null) {
                 $this->addFlash('error', $error);
             } else {
-                $this->addFlash('success', "Änderung an Ticket #{$id} erfolgreich.");
+                $this->addFlash('success', $successMessage ?? "Änderung an Ticket #{$id} erfolgreich.");
             }
         }
 
@@ -345,25 +360,6 @@ class PaymentController extends AbstractController
     public function show(Ticket $ticket): Response
     {
         $form = $this->createTicketModificationForm($ticket, 'admin_payment');
-        $user = $this->ticketService->userByTicket($ticket);
-
-        return $this->render('admin/payment/show.html.twig', [
-            'user' => $user,
-            'ticket' => $ticket,
-            'form' => $form->createView(),
-        ]);
-    }
-
-    #[Route(path: '/code/{code}', name: '_show_by_code', methods: ['GET'])]
-    public function showFromCode(string $code): Response
-    {
-        $ticket = $this->ticketService->getTicketCode($code);
-        if (is_null($ticket)) {
-            $this->addFlash('error', sprintf('Kein Ticket mit dem Code "%s" gefunden.', $code));
-            return $this->redirectToRoute('admin_payment_quick_checkin');
-        }
-
-        $form = $this->createTicketModificationForm($ticket, 'admin_payment_quick_checkin');
         $user = $this->ticketService->userByTicket($ticket);
 
         return $this->render('admin/payment/show.html.twig', [

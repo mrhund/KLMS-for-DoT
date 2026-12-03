@@ -81,9 +81,6 @@
                     <a class="nav-link {% if app.request.get('_route') == 'admin_payment' %}active{% endif %}" href="{{ path('admin_payment') }}"><i class="fas fa-ticket fa-fw"></i> Tickets </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% if app.request.get('_route') starts with 'admin_payment_quick_checkin' %}active{% endif %}" href="{{ path('admin_payment_quick_checkin') }}"><i class="fas fa-qrcode fa-fw"></i> QR Check-In </a>
-                </li>
-                <li class="nav-item">
                     <a class="nav-link {% if app.request.get('_route') starts with 'admin_payment_desktop_checkin' %}active{% endif %}" href="{{ path('admin_payment_desktop_checkin') }}"><i class="fas fa-barcode fa-fw"></i> Desktop Check-in </a>
                 </li>
                 {% endif %}

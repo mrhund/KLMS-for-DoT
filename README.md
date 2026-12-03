@@ -62,4 +62,4 @@ und steht wie das Original unter der [GPLv3 Lizenz](LICENSE).
 
 ---
 
-<p align="center"><em>„LAN on!“ – Wir sehen uns auf der DoT-LAN 2k26!</em></p>
+<p align="center"><em>„LAN on!“ – Wir sehen uns auf der DoT-LAN!</em></p>
