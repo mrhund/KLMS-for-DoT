@@ -124,9 +124,6 @@
                 <div class="card h-100">
                     <div class="card-header"><i class="fas fa-ticket-alt mr-2"></i>Ticket und Bestellung</div>
                     <div class="card-body">
-                        {% if not user or not user.birthdate %}
-                            <div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-2"></i>Geburtsdatum fehlt. Bitte vor dem Check-in ergänzen.</div>
-                        {% endif %}
                         {% if ticket.shopOrderPosition and ticket.shopOrderPosition.order.isDead %}
                             <div class="alert alert-danger"><i class="fas fa-ban mr-2"></i>Die Bestellung ist storniert oder erstattet.</div>
                         {% elseif ticket.shopOrderPosition and ticket.shopOrderPosition.order.isOpen %}
