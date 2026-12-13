@@ -51,6 +51,11 @@ export default class extends Controller {
             relative_urls: false,
             remove_script_host: false,
             extended_valid_elements: 'script[src|async|defer|type|charset|id]',
+            sandbox_iframes_exclusions: [
+                'youtube.com', 'youtu.be', 'youtube-nocookie.com',
+                'vimeo.com', 'player.vimeo.com', 'dailymotion.com', 'dai.ly',
+                'embed.music.apple.com', 'open.spotify.com', 'giphy.com', 'codepen.io',
+            ],
 
             // image plugin
             image_list: '/admin/media/list.json?filter=image',
