@@ -84,16 +84,10 @@
 
 {% block stylesheets %}
     {{ parent() }}
-    {# GLightbox CSS #}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css">
+    {{ encore_entry_link_tags('gallery') }}
 {% endblock %}
 
 {% block javascripts %}
     {{ parent() }}
-    
-    {# GLightbox JS #}
-    <script src="https://cdn.jsdelivr.net/npm/glightbox/dist/js/glightbox.min.js"></script>
-    
-    {# Gallery functionality #}
     {{ encore_entry_script_tags('gallery') }}
 {% endblock %}

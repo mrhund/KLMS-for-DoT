@@ -17,6 +17,8 @@
     "webpack-notifier": "^1.15.0"
   },
   "dependencies": {
+    "@fontsource/montserrat-alternates": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
     "@fortawesome/fontawesome-free": "^6.4.0",
     "@sentry/browser": "^7.21.1",
     "@ttskch/select2-bootstrap4-theme": "^1.5.2",
@@ -25,6 +27,7 @@
     "cropperjs": "^2.1.0",
     "datatables.net-bs4": "^1.13.1",
     "flatpickr": "^4.6.13",
+    "glightbox": "^3.3.1",
     "jquery": "^3.7.1",
     "jquery-serializejson": "^3.2.1",
     "jquery-sortablejs": "^1.0.1",
