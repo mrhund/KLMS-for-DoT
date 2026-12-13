@@ -2,6 +2,8 @@
  * Gallery Frontend JavaScript
  * Handles gallery lightbox initialization and event filtering
  */
+import GLightbox from 'glightbox';
+import 'glightbox/dist/css/glightbox.min.css';
 
 class GalleryManager {
     constructor() {
@@ -25,18 +27,14 @@ class GalleryManager {
      * Initialize GLightbox for image galleries
      */
     initLightbox() {
-        if (typeof GLightbox !== 'undefined') {
-            const lightbox = GLightbox({
-                touchNavigation: true,
-                loop: true,
-                autoplayVideos: false,
-                closeButton: true,
-                zoomable: true,
-                draggable: true
-            });
-        } else {
-            console.warn('GLightbox is not loaded. Make sure to include GLightbox library.');
-        }
+        GLightbox({
+            touchNavigation: true,
+            loop: true,
+            autoplayVideos: false,
+            closeButton: true,
+            zoomable: true,
+            draggable: true
+        });
     }
 
     /**

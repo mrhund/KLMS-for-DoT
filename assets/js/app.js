@@ -1,4 +1,10 @@
 import '../css/app.scss';
+import '@fontsource/open-sans/latin-400.css';
+import '@fontsource/open-sans/latin-ext-400.css';
+import '@fontsource/open-sans/latin-700.css';
+import '@fontsource/open-sans/latin-ext-700.css';
+import '@fontsource/montserrat-alternates/latin-700.css';
+import '@fontsource/montserrat-alternates/latin-ext-700.css';
 import './stimulus';
 
 //Shared JS
