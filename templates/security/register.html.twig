@@ -24,6 +24,9 @@
             {% if form.recaptcha is defined %}
                 {{ form_row(form.recaptcha) }}
             {% endif %}
+            <p class="small">Informationen zur Verarbeitung deiner Daten findest du in unserer
+                <a href="{{ path('content_slug', {slug: 'privacy'}) }}">Datenschutzerkl&auml;rung</a>.
+            </p>
             <div class="float-right">
                 <button type="submit" class="btn btn-primary">Registrieren</button>
             </div>

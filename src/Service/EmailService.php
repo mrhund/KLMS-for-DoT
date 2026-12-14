@@ -29,6 +29,7 @@ class EmailService
     private const SUBJECT_TEMPLATE_PLACEHOLDER = '__KLMS_EMAIL_SUBJECT_PLACEHOLDER_9f0d31f1__';
     private const BODY_TEMPLATE_PLACEHOLDER = '__KLMS_EMAIL_BODY_PLACEHOLDER_9f0d31f1__';
     private const UNSUBSCRIBE_TEMPLATE_PLACEHOLDER = 'UNSUBSCRIBE_URL_TOKEN_PLACEHOLDER';
+    private const TICKET_WALLET_URL_PLACEHOLDER = '{{ticket-wallet-url}}';
 
     final public const APP_HOOK_REGISTRATION_CONFIRM = 'REGISTRATION_CONFIRMATION';
     final public const APP_HOOK_RESET_PW = 'PASSWORD_RESET';
@@ -267,7 +268,9 @@ class EmailService
             $html
         );
 
-        $recipientData = $this->buildRecipientData($recipient, true);
+        $includeWalletLink = str_contains($subject, self::TICKET_WALLET_URL_PLACEHOLDER)
+            || str_contains($html, self::TICKET_WALLET_URL_PLACEHOLDER);
+        $recipientData = $this->buildRecipientData($recipient, $includeWalletLink);
 
         $subject = $this->replaceVariables($subject, $recipientData);
         $html = $this->replaceVariables($html, $recipientData);
