@@ -87,6 +87,16 @@ bin/console doctrine:schema:create
 bin/console cache:clear
 ```
 
+### Account registration
+
+The administration setting `site.registration.enabled` ("Account-Registrierung erlauben")
+controls account creation. It defaults to enabled for existing installations.
+Disable it to return HTTP 404 for both GET and POST requests to `/register`
+and hide the registration links in the login dropdown, login page and password
+reset page. Login, password reset and confirmation of existing accounts remain
+available. This is separate from `lan.signup.enabled`, which controls LAN signup.
+No database schema update is required.
+
 ### SumUp payments
 To enable SumUp payments, configure `lan.signup.payment_sumupapikey` with a SumUp API key and `lan.signup.payment_sumupmerchantid` with the merchant code in the administration settings, then enable `lan.signup.payment_sumupenabled`. The merchant code is not the merchant's email address. Existing client ID and client secret settings are no longer used and are not converted automatically.
 

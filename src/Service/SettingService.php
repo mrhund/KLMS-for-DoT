@@ -31,6 +31,7 @@ class SettingService
         'site.organisation' => [self::TB_DESCRIPTION => 'Organisationsname / Vereinsname', self::TB_TYPE => SettingType::String],
         'site.prepage.show' => [self::TB_DESCRIPTION => 'Vorschau der Seite anzeigen', self::TB_TYPE => SettingType::Bool],
         'site.prepage.text' => [self::TB_DESCRIPTION => 'Text der Vorschau-Seite', self::TB_TYPE => SettingType::HTML],
+        'site.registration.enabled' => [self::TB_DESCRIPTION => 'Account-Registrierung erlauben', self::TB_TYPE => SettingType::Bool, self::TB_DEFAULT_VALUE => true],
 
         'sponsor.enabled' => [self::TB_DESCRIPTION => 'Sponsorenbanner einschalten', self::TB_TYPE => SettingType::Bool],
         'sponsor.banner.show' => [self::TB_DESCRIPTION => 'Sponsoren-Banner anzeigen', self::TB_TYPE => SettingType::Bool],

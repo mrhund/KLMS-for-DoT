@@ -34,8 +34,10 @@
                 <input type="hidden" name="_target_path" value="{{ app.request.uri }}"/>
             </form>
         </li>
-        <li class="p-3 text-center bg-dark text-light">
-            Neu? <a href="{{ path('register') }}">Account erstellen</a>
-        </li>
+        {% if settings.get('site.registration.enabled') %}
+            <li class="p-3 text-center bg-dark text-light">
+                Neu? <a href="{{ path('register') }}">Account erstellen</a>
+            </li>
+        {% endif %}
     </ul>
 </div>
