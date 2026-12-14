@@ -20,7 +20,9 @@
         {% endblock %}
 
         {% block cardFooter %}
-            Neu? <a href="{{ path('register') }}">Account erstellen</a>
+            {% if settings.get('site.registration.enabled') %}
+                Neu? <a href="{{ path('register') }}">Account erstellen</a>
+            {% endif %}
         {% endblock %}
     {% endembed  %} 
 {% endblock %}

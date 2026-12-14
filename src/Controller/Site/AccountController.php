@@ -12,6 +12,7 @@ use App\Idm\IdmRepository;
 use App\Security\LoginFormAuthenticator;
 use App\Security\LoginUser;
 use App\Service\EmailService;
+use App\Service\SettingService;
 use App\Service\TokenService;
 use Ramsey\Uuid\Uuid;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -208,8 +209,12 @@ class AccountController extends AbstractController
     }
 
     #[Route(path: '/register', name: 'register')]
-    public function register(Request $request): Response
+    public function register(Request $request, SettingService $settingService): Response
     {
+        if (!$settingService->get('site.registration.enabled')) {
+            throw $this->createNotFoundException('Die Account-Registrierung ist deaktiviert.');
+        }
+
         if ($this->isGranted('IS_AUTHENTICATED_REMEMBERED')) {
             return $this->redirectToRoute('user_profile');
         }
