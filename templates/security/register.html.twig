@@ -16,10 +16,17 @@
                     {{ form_row(form.surname, {'input_group_prepend' : '<i class="fas fa-signature"></i>'}) }}
                 </div>
             </div>
+            {{ form_row(form.birthdate, {'input_group_prepend' : '<i class="fas fa-birthday-cake"></i>'}) }}
             {{ form_row(form.email, {'input_group_prepend' : '<i class="far fa-envelope"></i>'}) }}
             {{ form_row(form.password.first, {'input_group_prepend' : '<i class="fas fa-key"></i>'}) }}
             {{ form_row(form.password.second, {'input_group_prepend' : '<i class="fas fa-key"></i>'}) }}
             {{ form_row(form.infoMails) }}
+            {% if form.recaptcha is defined %}
+                {{ form_row(form.recaptcha) }}
+            {% endif %}
+            <p class="small">Informationen zur Verarbeitung deiner Daten findest du in unserer
+                <a href="{{ path('content_slug', {slug: 'privacy'}) }}">Datenschutzerkl&auml;rung</a>.
+            </p>
             <div class="float-right">
                 <button type="submit" class="btn btn-primary">Registrieren</button>
             </div>

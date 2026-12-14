@@ -36,6 +36,7 @@ Es wurde von uns erweitert um:
 - **Community Polls** – Umfragen für die Community.
 - **Turnier Gruppenphase** - Gruppenphase vor Single- bzw. Double Elimination Turnieren
 - **User-Map** - Anonymisierte Anzeige der Orte, woher die Personen kommen.
+- **Beamer-News** - Anzeige von News auf der LAN auf dem Beamer mittels RSS-Feed.
 
 ---
 
@@ -61,4 +62,4 @@ und steht wie das Original unter der [GPLv3 Lizenz](LICENSE).
 
 ---
 
-<p align="center"><em>„LAN on!“ – Wir sehen uns auf der DoT-LAN 2k26!</em></p>
+<p align="center"><em>„LAN on!“ – Wir sehen uns auf der DoT-LAN!</em></p>

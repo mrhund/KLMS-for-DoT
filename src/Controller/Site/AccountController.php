@@ -2,11 +2,6 @@
 
 namespace App\Controller\Site;
 
-use Google\Cloud\RecaptchaEnterprise\V1\RecaptchaEnterpriseServiceClient;
-use Google\Cloud\RecaptchaEnterprise\V1\Event;
-use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
-use Google\Cloud\RecaptchaEnterprise\V1\TokenProperties\InvalidReason;
-
 use App\Entity\User;
 use App\Exception\TokenException;
 use App\Form\UserRegisterType;
@@ -27,6 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface;
+use Symfony\Component\Validator\Constraints as Assert;
 
 class AccountController extends AbstractController
 {
@@ -91,19 +87,26 @@ class AccountController extends AbstractController
         if (!($user = $this->checkTokenAndGetUser($request, self::TOKEN_PW_RESET_STRING))) {
             return $this->redirectToRoute('app_login');
         }
-        $fb = $this->createFormBuilder($user)
+        // don't bind the form to $user directly: that would validate the whole User entity
+        // (e.g. NotBlank birthdate) even though only the password is being changed here
+        $fb = $this->createFormBuilder()
             ->add('password', RepeatedType::class, [
                 'type' => PasswordType::class,
                 'invalid_message' => 'Das Passwort muss übereinstimmen.',
                 'required' => true,
                 'first_options' => ['label' => 'Passwort'],
                 'second_options' => ['label' => 'Password wiederholen'],
+                'constraints' => [
+                    new Assert\NotBlank(),
+                    new Assert\Length(min: 6, max: 128, minMessage: 'Das Passwort muss mindestens {{ limit }} Zeichen lang sein', maxMessage: 'Das Passwort darf höchstens {{ limit }} Zeichen lang sein'),
+                ],
             ])
         ;
 
         $form = $fb->getForm();
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
+            $user->setPassword($form->get('password')->getData());
             $this->clearToken($request);
             try {
                 $this->manager->flush();
@@ -235,48 +238,4 @@ class AccountController extends AbstractController
             'form' => $form->createView(),
         ]);
     }
-
-    function create_assessment(
-  string $recaptchaKey,
-  string $token,
-  string $project,
-  string $action
-): void {
-  // Erstellen Sie den reCAPTCHA-Client.
-  // AUFGABE: Speichern Sie den Clientgenerierungscode im Cache (empfohlen) oder rufen Sie „client.close()“ auf, bevor Sie die Methode verlassen.
-  $client = new RecaptchaEnterpriseServiceClient();
-  $projectName = $client->projectName($project);
-
-  // Legen Sie die Attribute des Ereignisses fest, das verfolgt werden soll.
-  $event = (new Event())
-    ->setSiteKey($recaptchaKey)
-    ->setToken($token);
-
-  // Erstellen Sie die Bewertungsanfrage.
-  $assessment = (new Assessment())
-    ->setEvent($event);
-
-    $response = $client->createAssessment(
-      $projectName,
-      $assessment
-    );
-
-    // Prüfen Sie, ob das Token gültig ist.
-    if ($response->getTokenProperties()->getValid() == false) {
-      printf('The CreateAssessment() call failed because the token was invalid for the following reason: ');
-      printf(InvalidReason::name($response->getTokenProperties()->getInvalidReason()));
-      return;
-    }
-
-    // Prüfen Sie, ob die erwartete Aktion ausgeführt wurde.
-    if ($response->getTokenProperties()->getAction() == $action) {
-      // Rufen Sie den Risikowert und den oder die Gründe ab.
-      // Weitere Informationen zum Interpretieren der Bewertung finden Sie hier:
-      // https://cloud.google.com/recaptcha-enterprise/docs/interpret-assessment
-      printf('The score for the protection action is:');
-      printf($response->getRiskAnalysis()->getScore());
-    } else {
-      printf('The action attribute in your reCAPTCHA tag does not match the action you are expecting to score');
-    }
-}
 }

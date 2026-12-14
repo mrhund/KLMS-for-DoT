@@ -27,7 +27,13 @@ class UserImage
     private ?EmbeddedFile $image;
 
     #[UploadableField(mapping: 'user', fileNameProperty: 'image.name', size: 'image.size', mimeType: 'image.mimeType', originalName: 'image.originalName', dimensions: 'image.dimensions')]
-    #[Assert\File(maxSize: '5M')]
+    #[Assert\Image(
+        maxSize: '5M',
+        mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
+        mimeTypesMessage: 'Die Datei "{{ filename }}" hat einen ungültigen MIME-Type "{{ mimeType }}". Nur image/png, image/jpeg und image/webp sind erlaubt.',
+        corruptedMessage: 'Die Datei "{{ filename }}" ist kein gültiges Bild oder ist beschädigt.',
+        maxSizeMessage: 'Die Datei "{{ filename }}" ist zu groß ({{ size }} {{ suffix }}). Erlaubt sind maximal {{ limit }} {{ suffix }}.'
+    )]
     #[SafeImageFile]
     private ?File $imageFile = null;
 

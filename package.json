@@ -2,10 +2,8 @@
   "devDependencies": {
     "@babel/core": "^7.28.5",
     "@babel/preset-env": "^7.28.5",
-    "@googlemaps/js-api-loader": "^1.16.6",
     "@hotwired/stimulus": "^3.2.2",
     "@symfony/stimulus-bridge": "^4.0.1",
-    "@symfony/ux-google-map": "file:vendor/symfony/ux-google-map/assets",
     "@symfony/webpack-encore": "^5.2.0",
     "core-js": "^3.46.0",
     "dotenv-webpack": "8.1.1",
@@ -19,6 +17,8 @@
     "webpack-notifier": "^1.15.0"
   },
   "dependencies": {
+    "@fontsource/montserrat-alternates": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
     "@fortawesome/fontawesome-free": "^6.4.0",
     "@sentry/browser": "^7.21.1",
     "@ttskch/select2-bootstrap4-theme": "^1.5.2",
@@ -27,6 +27,7 @@
     "cropperjs": "^2.1.0",
     "datatables.net-bs4": "^1.13.1",
     "flatpickr": "^4.6.13",
+    "glightbox": "^3.3.1",
     "jquery": "^3.7.1",
     "jquery-serializejson": "^3.2.1",
     "jquery-sortablejs": "^1.0.1",
@@ -34,7 +35,6 @@
     "lightbox2": "^2.11.5",
     "mark.js": "^8.11.1",
     "popper.js": "^1.16.1",
-    "qr-scanner": "^1.4.2",
     "select2": "^4.0.13",
     "sortablejs": "^1.15.6",
     "tinymce": "^8.2.1"

@@ -4,7 +4,7 @@ namespace App\Tests\Integration\Service;
 
 use App\DataFixtures\ShopFixture;
 use App\Entity\User;
-use App\Exception\TicketLivecycleException;
+use App\Exception\TicketLifecycleException;
 use App\Idm\IdmManager;
 use App\Service\TicketService;
 use App\Service\TicketState;
@@ -37,7 +37,7 @@ class TicketServiceIntegrationTest extends DatabaseTestCase
         $this->assertFalse($tickteService->hasInvalid());
     }
 
-    private function provideUsers(): array
+    public static function provideUsers(): array
     {
         return [
             // userid, hasTicket, hasPunchedTicket, hasPurchasedTicket
@@ -47,7 +47,7 @@ class TicketServiceIntegrationTest extends DatabaseTestCase
         ];
     }
 
-    private function provideTickets(): array
+    public static function provideTickets(): array
     {
         return [
             // ticketCode,         isRedeemed, isPunched
@@ -92,7 +92,7 @@ class TicketServiceIntegrationTest extends DatabaseTestCase
         $cp = $tickteService->countPunchedTickets();
 
         if ($purchasedTicket)
-            $this->expectException(TicketLivecycleException::class);
+            $this->expectException(TicketLifecycleException::class);
         $r = $tickteService->unregisterUser($user);
 
         $this->assertEquals($registered, $r);

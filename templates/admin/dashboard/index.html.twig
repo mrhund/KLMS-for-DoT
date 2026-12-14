@@ -169,4 +169,49 @@
             </div>
         </div>
     {% endif %}
+    {% if is_granted('ROLE_ADMIN_USER') %}
+        <h5 class="mt-4"><i class="fas fa-chart-bar fa-fw"></i> Community-Statistik</h5>
+        <hr>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 row-cols-xl-4">
+            <div class="col mb-4"><div class="card"><div class="card-body text-center">
+                <h3>{{ communityStats.totalUsers }}</h3>Gesamtbenutzer
+            </div></div></div>
+            <div class="col mb-4"><div class="card"><div class="card-body text-center">
+                <h3>{{ communityStats.clansTotal }}</h3>Clans
+            </div></div></div>
+            <div class="col mb-4"><div class="card"><div class="card-body text-center">
+                <h3>{{ communityStats.clansOpen }}</h3>Clans offen
+            </div></div></div>
+        </div>
+    {% endif %}
+    {% if is_granted('ROLE_ADMIN_PAYMENT') %}
+        <h5 class="mt-4"><i class="fas fa-chart-bar fa-fw"></i> Shop- und Ticketstatistik</h5>
+        <hr>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 row-cols-xl-4">
+            <div class="col mb-4"><div class="card h-100"><div class="card-body text-center">
+                <h3>{{ shopStats.ticketPercentage }}%</h3>
+                Tickets: {{ shopStats.ticketsSold }} von {{ shopStats.ticketsTotal }} bezahlt
+            </div></div></div>
+            <div class="col mb-4"><a class="card h-100" href="{{ path('admin_shop') }}"><div class="card-body text-center">
+                <h3>{{ shopStats.pendingOrders }}</h3>Ausstehende Bestellungen
+            </div></a></div>
+            <div class="col mb-4"><div class="card h-100"><div class="card-body text-center">
+                <h3>{{ shopStats.revenueWeek|number_format(2, ',', '.') }}€</h3>Umsatz diese Woche
+            </div></div></div>
+            <div class="col mb-4"><div class="card h-100"><div class="card-body text-center">
+                <h3>{{ shopStats.revenueMonth|number_format(2, ',', '.') }}€</h3>Umsatz diesen Monat
+            </div></div></div>
+            <div class="col mb-4"><div class="card h-100"><div class="card-body">
+                <h5>Top-Artikel</h5>
+                {% for item in shopStats.topItems %}
+                    <div class="d-flex justify-content-between">
+                        <span>{{ item.name|u.truncate(150, '...') }}</span>
+                        <span class="badge badge-primary">{{ item.cnt }}</span>
+                    </div>
+                {% else %}
+                    <span class="text-muted">—</span>
+                {% endfor %}
+            </div></div></div>
+        </div>
+    {% endif %}
 {% endblock %}

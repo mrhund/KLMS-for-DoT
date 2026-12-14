@@ -50,6 +50,12 @@ export default class extends Controller {
             fontsize_formats:'0.5rem 0.75rem 1rem 1.25rem 1.5rem 1.75rem 2rem',
             relative_urls: false,
             remove_script_host: false,
+            extended_valid_elements: 'script[src|async|defer|type|charset|id]',
+            sandbox_iframes_exclusions: [
+                'youtube.com', 'youtu.be', 'youtube-nocookie.com',
+                'vimeo.com', 'player.vimeo.com', 'dailymotion.com', 'dai.ly',
+                'embed.music.apple.com', 'open.spotify.com', 'giphy.com', 'codepen.io',
+            ],
 
             // image plugin
             image_list: '/admin/media/list.json?filter=image',
