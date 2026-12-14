@@ -105,6 +105,7 @@ class UserController extends AbstractController
         ]);
     }
 
+    #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
     #[Route(path: '/user/{uuid}', name: 'user_show', requirements: ['uuid' => '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'])]
     public function userShow(string $uuid): Response
     {

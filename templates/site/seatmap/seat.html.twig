@@ -46,9 +46,11 @@
                             {% endfor %}<br/>
                             <a target="_blank" href="{{ path('user_show', {'uuid': user.uuid }) }}">{{ user.nickname }}</a>
                         </div>
-                        <br>
-                        <i class="fas fa-signature fa-fw mr-2" title="Vorname"></i>
-                        <div title="Vorname" class="h5 d-inline-block">{{ user.firstname|defaultBadge('Vorname n.v.') }}</div>
+                        {% if is_granted('IS_AUTHENTICATED_REMEMBERED') %}
+                            <br>
+                            <i class="fas fa-signature fa-fw mr-2" title="Vorname"></i>
+                            <div title="Vorname" class="h5 d-inline-block">{{ user.firstname|defaultBadge('Vorname n.v.') }}</div>
+                        {% endif %}
                     </div>
                 {% elseif seat.clanReservation is not empty %}
                     <div class="col-3 mr-2 text-center">

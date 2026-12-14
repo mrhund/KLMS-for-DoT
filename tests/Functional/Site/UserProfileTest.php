@@ -18,6 +18,16 @@ class UserProfileTest extends DatabaseWebTestCase
         $this->assertSelectorTextContains('h3 ~ div', 'Clan 2');
     }
 
+    public function testOtherProfileRequiresAuthentication()
+    {
+        $this->databaseTool->loadFixtures();
+        $this->client->followRedirects(false);
+
+        $this->client->request('GET', '/user/00000000-0000-0000-0000-000000000002');
+
+        $this->assertResponseRedirects('/login');
+    }
+
     public function testProfileEdit()
     {
         $this->databaseTool->loadFixtures();
