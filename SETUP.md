@@ -7,7 +7,7 @@ and one KLMS instance for each of your events.
 
 ## System requirements
 Recommended and tested are a Linux Server running Apache and the following versions:
- * PHP 8.3 or newer (8.x)
+ * PHP 8.4 or newer (8.x)
  * PostgreSQL 9 or 12
  * [Composer 2](https://getcomposer.org/download/)
 
@@ -18,7 +18,7 @@ For the build process the following tools are required (they are not required to
 For development, no Apache webserver is required (see below).
 
 ## Production Setup
-Assuming you have a running and configured Apache webserver with PHP 8.3 or newer (8.x) and PostgreSQL database.
+Assuming you have a running and configured Apache webserver with PHP 8.4 or newer (8.x) and PostgreSQL database.
 For instructions on how to configure apache to serve a symfony application, please consult the
 [Symfony documentation](https://symfony.com/doc/5.4/setup/web_server_configuration.html).
 Make sure that all required PHP extensions (`ctype`, `dom` `gd`, `iconv`,`json`,`pgsql`,`libxml`, and `intl`) are installed and enabled.
@@ -67,6 +67,12 @@ RECAPTCHA3_SECRET=<your-recaptcha-v3-secret>
 RECAPTCHA3_KEY=<your-recaptcha-v3-site-key>
 RECAPTCHA3_ENABLED=1
 ```
+
+Existing installations must replace their `EWZ_RECAPTCHA_SITE_KEY` and
+`EWZ_RECAPTCHA_SECRET` configuration with reCAPTCHA v3 credentials under the
+new names above. Without both new credentials, registration has no CAPTCHA.
+The user map now uses CARTO rather than Google Maps; set `CARTO_BASEMAP_API_KEY`
+if required by the configured basemap provider.
 
 To set up the required third party libraries go to the project directory and run
 ```shell

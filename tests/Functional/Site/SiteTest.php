@@ -8,6 +8,19 @@ use App\Tests\Functional\DatabaseWebTestCase;
 
 class SiteTest extends DatabaseWebTestCase
 {
+    public function testAdminDashboardKeepsNavigationAndShowsStatistics(): void
+    {
+        $this->databaseTool->loadFixtures([SettingsFixture::class]);
+        $this->login('admin@localhost.local');
+
+        $this->client->request('GET', '/admin/');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorExists('a.card[href="/admin/news"]');
+        $this->assertSelectorTextContains('body', 'Community-Statistik');
+        $this->assertSelectorTextContains('body', 'Ausstehende Bestellungen');
+    }
+
     public function testHomepageLoad()
     {
         $this->databaseTool->loadFixtures([]);

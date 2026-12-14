@@ -35,7 +35,7 @@ class SeatmapTest extends DatabaseWebTestCase
         $this->login('user2@localhost.local');
         $this->client->request('GET', '/seatmap/seat/2');
         $this->assertResponseStatusCodeSame(200);
-        $this->assertSelectorTextContains('[title="Vorname"]', 'User');
+        $this->assertSelectorTextContains('div[title="Vorname"]', 'User');
     }
 
     public function testSeatmapDisabled()

@@ -101,4 +101,9 @@ class StatisticService extends OptimalService
             + $this->ticketRepository->countFromTicket()
             + $this->shopOrderPositionRepository->countConsumedTickets(ShopOrderStatus::STATUS_ACTIVE);
     }
+
+    public function countRedeemedTickets(): int
+    {
+        return $this->ticketRepository->countRedeemed();
+    }
 }
