@@ -24,6 +24,20 @@ class SeatmapTest extends DatabaseWebTestCase
         $this->assertCount(3, $seats->filter('.seat-empty'));
     }
 
+    public function testSeatOwnerFirstnameIsOnlyShownToAuthenticatedUsers()
+    {
+        $this->databaseTool->loadFixtures([SeatmapFixture::class]);
+
+        $this->client->request('GET', '/seatmap/seat/2');
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSelectorNotExists('[title="Vorname"]');
+
+        $this->login('user2@localhost.local');
+        $this->client->request('GET', '/seatmap/seat/2');
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSelectorTextContains('[title="Vorname"]', 'User');
+    }
+
     public function testSeatmapDisabled()
     {
         $this->databaseTool->loadFixtures([SeatmapFixture::class]);
