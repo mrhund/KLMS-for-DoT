@@ -80,7 +80,7 @@ class McpHttpTest extends McpTestCase
     public function testRevokedAdminRightsTakeEffectOnNextRequest(): void
     {
         $this->initialize(3);
-        self::assertSame([], $this->call('news_list'));
+        self::assertSame([], $this->call('news_list')['items']);
 
         $em = static::getContainer()->get(EntityManagerInterface::class);
         $admin = $em->find(UserAdmin::class, Uuid::fromInteger('3'));
@@ -101,7 +101,7 @@ class McpHttpTest extends McpTestCase
         $em->flush();
         $em->clear();
 
-        self::assertSame([], $this->call('content_list'));
+        self::assertSame([], $this->call('content_list')['items']);
         $this->assertToolError('news_list', [], 'Keine Berechtigung');
     }
 

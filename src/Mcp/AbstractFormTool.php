@@ -20,7 +20,7 @@ abstract class AbstractFormTool
     ) {
     }
 
-    protected function requireRole(string $role, bool $structuredError = false): void
+    protected function requireRole(string $role, bool $structuredError = true): void
     {
         if (!$this->security->isGranted($role)) {
             if ($structuredError) {
@@ -33,17 +33,19 @@ abstract class AbstractFormTool
     protected function submit(string $type, object $entity, array $data, array $options = []): void
     {
         if (array_key_exists('title', $data) && (null === $data['title'] || '' === trim($data['title']))) {
-            throw new ToolCallException('title: Der Titel darf nicht leer sein.');
+            throw $this->toolError('validation_failed', 'title: Der Titel darf nicht leer sein.', ['fields' => ['title']]);
         }
 
         $form = $this->forms->create($type, $entity, ['csrf_protection' => false] + $options);
         $form->submit($data, false);
         if (!$form->isValid()) {
             $errors = [];
+            $fields = [];
             foreach ($form->getErrors(true) as $error) {
                 $errors[] = $error->getOrigin()->getName().': '.$error->getMessage();
+                $fields[] = $error->getOrigin()->getName();
             }
-            throw new ToolCallException(implode("\n", $errors));
+            throw $this->toolError('validation_failed', implode("\n", $errors), ['fields' => array_values(array_unique($fields))]);
         }
     }
 
@@ -110,11 +112,7 @@ abstract class AbstractFormTool
 
     protected function submitPatchedHtml(string $type, HistoryAwareEntity $entity, string $html, array $options = []): void
     {
-        try {
-            $this->submit($type, $entity, ['content' => $html], $options);
-        } catch (ToolCallException $e) {
-            throw $this->toolError('validation_failed', $e->getMessage(), ['fields' => ['content']]);
-        }
+        $this->submit($type, $entity, ['content' => $html], $options);
     }
 
     protected function applyEdits(string $html, array $edits): string
@@ -168,8 +166,13 @@ abstract class AbstractFormTool
             ++$newEnd;
         }
 
-        return '- '.substr($before, $start, $oldEnd - $start)
-            ."\n+ ".substr($after, $start, $newEnd - $start);
+        $prefix = mb_substr(substr($before, 0, $start), -50, null, 'UTF-8');
+        $suffix = mb_substr(substr($before, $oldEnd), 0, 50, 'UTF-8');
+        $oldExcerpt = $prefix.substr($before, $start, $oldEnd - $start).$suffix;
+        $newExcerpt = $prefix.substr($after, $start, $newEnd - $start).$suffix;
+
+        return '- '.str_replace("\n", "\n- ", $oldExcerpt)
+            ."\n+ ".str_replace("\n", "\n+ ", $newExcerpt);
     }
 
     protected function formatTimestamp(?\DateTimeInterface $date): ?string

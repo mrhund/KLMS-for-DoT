@@ -4,11 +4,12 @@ namespace App\Mcp;
 
 use App\Entity\News;
 use App\Form\NewsType;
+use App\Repository\NewsRepository;
 use App\Service\NewsService;
 use Doctrine\ORM\EntityManagerInterface;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
-use Mcp\Exception\ToolCallException;
+use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\UrlHelper;
@@ -23,21 +24,68 @@ final class NewsTools extends AbstractFormTool
         UrlGeneratorInterface $router,
         EntityManagerInterface $entityManager,
         private readonly NewsService $service,
+        private readonly NewsRepository $repository,
         private readonly UploaderHelper $uploader,
         private readonly UrlHelper $urlHelper,
     ) {
         parent::__construct($forms, $security, $router, $entityManager);
     }
 
-    #[McpTool(name: 'news_list', description: 'List all news, including inactive entries, without HTML. limit is a positive count and offset is zero-based.')]
-    public function list(#[Schema(minimum: 1)] int $limit = 20, #[Schema(minimum: 0)] int $offset = 0): array
-    {
+    #[McpTool(name: 'news_list', description: 'List news without HTML. activeOnly selects currently visible news; query searches titles. publishedAfter and publishedBefore are inclusive ISO 8601 timestamps with offset; news visibility must overlap the specified interval, with null publication bounds treated as unlimited. total counts matches before pagination.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    public function list(
+        #[Schema(minimum: 1)] int $limit = 20,
+        #[Schema(minimum: 0)] int $offset = 0,
+        bool $activeOnly = false,
+        ?string $query = null,
+        ?string $publishedAfter = null,
+        ?string $publishedBefore = null,
+    ): array {
         $this->requireRole('ROLE_ADMIN_NEWS');
+        $after = null === $publishedAfter ? null : $this->parseDate($publishedAfter, 'publishedAfter');
+        $before = null === $publishedBefore ? null : $this->parseDate($publishedBefore, 'publishedBefore');
+        if (null !== $after && null !== $before && $after > $before) {
+            throw $this->toolError('validation_failed', 'publishedAfter must not be later than publishedBefore.', ['fields' => ['publishedAfter', 'publishedBefore']]);
+        }
+        $builder = $this->repository->createQueryBuilder('n');
+        if ($activeOnly) {
+            $builder->andWhere('(n.publishedFrom IS NULL OR n.publishedFrom <= :now)')
+                ->andWhere('(n.publishedTo IS NULL OR n.publishedTo >= :now)')
+                ->setParameter('now', new \DateTime());
+        }
+        if (null !== $query) {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($query));
+            $builder->andWhere("LOWER(n.title) LIKE :query ESCAPE '!'")->setParameter('query', '%'.$escaped.'%');
+        }
+        if (null !== $after) {
+            // Stored timestamps have second precision; round a fractional lower bound up.
+            if (0 !== (int) $after->format('u')) {
+                $after = $after->modify('+1 second');
+            }
+            $builder->andWhere('(n.publishedTo IS NULL OR n.publishedTo >= :after)')
+                ->setParameter('after', $after->setTimezone(new \DateTimeZone(date_default_timezone_get())));
+        }
+        if (null !== $before) {
+            $builder->andWhere('(n.publishedFrom IS NULL OR n.publishedFrom <= :before)')
+                ->setParameter('before', $before->setTimezone(new \DateTimeZone(date_default_timezone_get())));
+        }
+        $count = clone $builder;
+        $total = (int) $count->select('COUNT(n.id)')->getQuery()->getSingleScalarResult();
+        $items = $builder->addSelect('CASE WHEN n.publishedFrom IS NULL THEN n.created ELSE n.publishedFrom END AS HIDDEN sort_order')
+            ->orderBy('sort_order', 'DESC')->addOrderBy('n.id', 'ASC')
+            ->setFirstResult($offset)->setMaxResults($limit)->getQuery()->getResult();
 
-        return array_map(fn (News $news) => $this->summary($news), $this->service->getAll($offset, $limit));
+        return [
+            'items' => array_map(fn (News $news) => $this->summary($news) + [
+                'created' => $this->formatTimestamp($news->getCreated()),
+                'lastModified' => $this->formatTimestamp($news->getLastModified()),
+            ], $items),
+            'total' => $total,
+            'limit' => $limit,
+            'offset' => $offset,
+        ];
     }
 
-    #[McpTool(name: 'news_get', description: 'Get a news entry including HTML and its read-only image URL.')]
+    #[McpTool(name: 'news_get', description: 'Get a news entry including HTML and its read-only image URL.', annotations: new ToolAnnotations(readOnlyHint: true))]
     public function get(int $id): array
     {
         $this->requireRole('ROLE_ADMIN_NEWS');
@@ -129,7 +177,7 @@ final class NewsTools extends AbstractFormTool
     {
         $news = $this->service->getById($id);
         if (null === $news) {
-            throw new ToolCallException('News nicht gefunden.');
+            throw $this->toolError('not_found', 'News nicht gefunden.');
         }
 
         return $news;
@@ -141,23 +189,29 @@ final class NewsTools extends AbstractFormTool
             if (!isset($data[$field])) {
                 continue;
             }
-            $value = $data[$field];
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/D', $value)) {
-                throw new ToolCallException($field.': ISO-8601-Datum mit Zeitzone erwartet.');
-            }
-            try {
-                $date = new \DateTimeImmutable($value);
-            } catch (\DateMalformedStringException $e) {
-                throw new ToolCallException($field.': Ungültiges Datum.', previous: $e);
-            }
-            $errors = \DateTimeImmutable::getLastErrors();
-            if (false !== $errors && ($errors['warning_count'] || $errors['error_count'])) {
-                throw new ToolCallException($field.': Ungültiges Datum.');
-            }
+            $date = $this->parseDate($data[$field], $field);
             $data[$field] = $date->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('Y-m-d\TH:i');
         }
 
         return $data;
+    }
+
+    private function parseDate(string $value, string $field): \DateTimeImmutable
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/D', $value)) {
+            throw $this->toolError('validation_failed', $field.': ISO-8601-Datum mit Zeitzone erwartet.', ['fields' => [$field]]);
+        }
+        try {
+            $date = new \DateTimeImmutable($value);
+        } catch (\DateMalformedStringException) {
+            throw $this->toolError('validation_failed', $field.': Ungültiges Datum.', ['fields' => [$field]]);
+        }
+        $errors = \DateTimeImmutable::getLastErrors();
+        if (false !== $errors && ($errors['warning_count'] || $errors['error_count'])) {
+            throw $this->toolError('validation_failed', $field.': Ungültiges Datum.', ['fields' => [$field]]);
+        }
+
+        return $date;
     }
 
     private function summary(News $news): array

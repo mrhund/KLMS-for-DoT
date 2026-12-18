@@ -51,6 +51,8 @@ class MenuFaqToolsTest extends McpTestCase
         $preview = $this->call('faq_patch', $args + ['dryRun' => true]);
         self::assertTrue($preview['dryRun']);
         self::assertStringNotContainsString('script', $preview['diff']);
+        self::assertStringContainsString('Preis 69 Euro', $preview['diff']);
+        self::assertStringContainsString('Preis 75 Euro', $preview['diff']);
         self::assertSame($updated, $this->call('faq_list', ['limit' => 1, 'offset' => 1])['items'][0]);
         $saved = $this->call('faq_patch', $args);
         self::assertSame($preview['diff'], $saved['diff']);
@@ -76,8 +78,12 @@ class MenuFaqToolsTest extends McpTestCase
         [$menu, $group, $child, $link, $content] = $this->createMenu($em);
         $tree = $this->call('menu_list')['menus'][0];
         self::assertSame('main_menu', $tree['key']);
+        self::assertSame([0, 1], array_column($tree['items'], 'position'));
         self::assertSame($child->getId(), $tree['items'][0]['children'][0]['id']);
+        self::assertSame(0, $tree['items'][0]['children'][0]['position']);
         self::assertSame(['type' => 'content', 'id' => $content->getId()], $tree['items'][0]['children'][0]['target']);
+        $pages = array_column($this->call('content_list')['items'], null, 'id');
+        self::assertTrue($pages[$content->getId()]['inMenu']);
 
         $changed = $this->call('menu_update', ['key' => 'main_menu', 'ops' => [
             ['op' => 'rename', 'id' => $group->getId(), 'label' => 'Informationen'],
@@ -87,6 +93,8 @@ class MenuFaqToolsTest extends McpTestCase
             ['op' => 'add', 'parentId' => $group->getId(), 'position' => 0, 'label' => 'Seite', 'target' => ['type' => 'content', 'id' => $content->getId()]],
         ]])['menus'][0];
         self::assertSame(['Informationen', 'Buchen', 'Seite'], array_column($changed['items'], 'label'));
+        self::assertSame([0, 1, 2], array_column($changed['items'], 'position'));
+        self::assertSame(0, $changed['items'][0]['children'][0]['position']);
         self::assertSame('/booking', $changed['items'][1]['url']);
         self::assertSame(['type' => 'content', 'id' => $content->getId()], $changed['items'][0]['children'][0]['target']);
         $em->clear();

@@ -10,7 +10,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
-use Mcp\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -113,11 +112,7 @@ final class FaqTools extends AbstractFormTool
 
     private function submitFaq(Faq $faq, array $fields): void
     {
-        try {
-            $this->submit(FaqType::class, $faq, $fields);
-        } catch (ToolCallException $e) {
-            throw $this->toolError('validation_failed', $e->getMessage());
-        }
+        $this->submit(FaqType::class, $faq, $fields);
     }
 
     private function lockedWrite(Faq $faq, callable $write): array

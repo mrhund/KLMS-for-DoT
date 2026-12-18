@@ -19,7 +19,7 @@ final class SettingTools
     ) {
     }
 
-    #[McpTool(name: 'setting_list', description: 'List configured website setting keys and values. Values longer than 200 characters are truncated.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[McpTool(name: 'setting_list', description: 'List configured website setting keys and values. Types are string, html, url, file, bool, int and money; file values are asset paths, and money values use cents. Values longer than 200 characters are truncated.', annotations: new ToolAnnotations(readOnlyHint: true))]
     public function list(?string $group = null, ?string $query = null): array
     {
         $this->requirePermission();
@@ -33,7 +33,7 @@ final class SettingTools
             if (null !== $group && $item['group'] !== $group) {
                 continue;
             }
-            if (null !== $query && !str_contains(mb_strtolower($key.' '.$item['label']), mb_strtolower($query))) {
+            if (null !== $query && !str_contains(mb_strtolower($key.' '.$item['description']), mb_strtolower($query))) {
                 continue;
             }
             $value = $item['value'];
@@ -60,9 +60,7 @@ final class SettingTools
         }
 
         return $this->describe($key, $this->repository->findByKey($key)) + [
-            'description' => SettingService::getDescription($key),
             'defaultValue' => SettingService::getDefaultValue($key),
-            'modifierId' => null,
         ];
     }
 
@@ -70,11 +68,10 @@ final class SettingTools
     {
         return [
             'key' => $key,
-            'label' => SettingService::getDescription($key),
+            'description' => SettingService::getDescription($key),
             'group' => explode('.', $key, 2)[0],
             'type' => SettingService::getType($key)?->value,
             'value' => $this->settings->get($key),
-            'secret' => false,
             'lastModified' => null === $setting?->getLastModified() ? null : \DateTimeImmutable::createFromInterface($setting->getLastModified())
                 ->setTimezone(new \DateTimeZone('Europe/Vienna'))->format(\DateTimeInterface::ATOM),
         ];
