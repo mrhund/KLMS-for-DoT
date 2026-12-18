@@ -20,6 +20,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\UrlHelper;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Vich\UploaderBundle\Templating\Helper\UploaderHelper;
 
 final class PublicFactsTools extends AbstractFormTool
@@ -29,13 +30,14 @@ final class PublicFactsTools extends AbstractFormTool
         Security $security,
         UrlGeneratorInterface $router,
         private readonly EntityManagerInterface $em,
+        TranslatorInterface $translator,
         private readonly SettingService $settings,
         private readonly BookingService $bookings,
         private readonly ShopService $shop,
         private readonly UploaderHelper $uploader,
         private readonly UrlHelper $urlHelper,
     ) {
-        parent::__construct($forms, $security, $router, $em);
+        parent::__construct($forms, $security, $router, $em, $translator);
     }
 
     #[McpTool(name: 'tournament_list', description: 'List visible tournaments, their HTML descriptions, rules PDF URLs and aggregate team counts. Registration status does not establish an individual user’s eligibility.', annotations: new ToolAnnotations(readOnlyHint: true))]

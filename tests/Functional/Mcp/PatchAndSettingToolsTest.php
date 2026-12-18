@@ -256,9 +256,9 @@ class PatchAndSettingToolsTest extends McpTestCase
         $this->assertErrorCode('setting_get', ['key' => 'unknown'], 'not_found');
 
         $this->token = $this->createToken(3);
-        $this->assertToolError('setting_list', [], 'Keine Berechtigung');
-        $this->assertToolError('setting_get', ['key' => 'site.title'], 'Keine Berechtigung');
-        $this->assertToolError('content_patch', ['id' => 1, 'edits' => [['oldText' => 'a', 'newText' => 'b']]], 'Keine Berechtigung');
+        $this->assertToolError('setting_list', [], 'You do not have permission');
+        $this->assertToolError('setting_get', ['key' => 'site.title'], 'You do not have permission');
+        $this->assertToolError('content_patch', ['id' => 1, 'edits' => [['oldText' => 'a', 'newText' => 'b']]], 'You do not have permission');
     }
 
     public function testToolDiscoveryDescribesNewArguments(): void

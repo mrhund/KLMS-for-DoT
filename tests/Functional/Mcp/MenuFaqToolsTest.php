@@ -74,6 +74,7 @@ class MenuFaqToolsTest extends McpTestCase
         $this->initialize(4);
         $em = static::getContainer()->get(EntityManagerInterface::class);
         self::assertSame(['menus' => []], $this->call('menu_list'));
+        self::assertSame(['items' => []], $this->call('teamsite_list'));
         self::assertSame(0, $em->getRepository(Navigation::class)->count([]));
         [$menu, $group, $child, $link, $content] = $this->createMenu($em);
         $tree = $this->call('menu_list')['menus'][0];
@@ -120,9 +121,14 @@ class MenuFaqToolsTest extends McpTestCase
             $this->assertToolError('menu_update', ['key' => 'main_menu', 'ops' => $ops], 'error');
             self::assertSame($original, $this->call('menu_list'));
         }
+        $this->assertToolError('menu_update', ['key' => 'main_menu', 'ops' => [
+            ['op' => 'rename', 'id' => $group->getId(), 'label' => 'Unchanged'],
+            ['op' => 'add', 'position' => 0, 'label' => 'Bad', 'target' => ['type' => 'teamsite', 'id' => 99999]],
+        ]], 'not_found');
+        self::assertSame($original, $this->call('menu_list'));
     }
 
-    public function testMenuPreservesTeamsitesAndAddsNewsTargets(): void
+    public function testMenuPreservesAndAddsTeamsiteAndNewsTargets(): void
     {
         $this->initialize(4);
         $em = static::getContainer()->get(EntityManagerInterface::class);
@@ -130,19 +136,29 @@ class MenuFaqToolsTest extends McpTestCase
         $teamsite = (new Teamsite())->setTitle('Team')->setDescription('Beschreibung');
         $teamsite->setAuthorId(Uuid::fromInteger('4'));
         $teamsite->setModifierId(Uuid::fromInteger('4'));
+        $newTeamsite = (new Teamsite())->setTitle('Another team')->setDescription('Beschreibung');
+        $newTeamsite->setAuthorId(Uuid::fromInteger('4'));
+        $newTeamsite->setModifierId(Uuid::fromInteger('4'));
         $news = (new News())->setTitle('News')->setContent('Text');
         $news->setAuthorId(Uuid::fromInteger('4'));
         $news->setModifierId(Uuid::fromInteger('4'));
         $menu->getNodes()->first()->setPos(1, 10);
         $menu->addNode((new NavigationNodeTeamsite($teamsite))->setName('Team')->setPos(8, 9));
         $em->persist($teamsite);
+        $em->persist($newTeamsite);
         $em->persist($news);
         $em->flush();
+        self::assertSame(['items' => [
+            ['id' => $teamsite->getId(), 'title' => 'Team'],
+            ['id' => $newTeamsite->getId(), 'title' => 'Another team'],
+        ]], $this->call('teamsite_list'));
         $result = $this->call('menu_update', ['key' => 'main_menu', 'ops' => [
             ['op' => 'add', 'position' => 3, 'label' => 'News', 'target' => ['type' => 'news', 'id' => $news->getId()]],
+            ['op' => 'add', 'position' => 4, 'label' => 'Another team', 'target' => ['type' => 'teamsite', 'id' => $newTeamsite->getId()]],
         ]])['menus'][0];
         self::assertSame(['type' => 'teamsite', 'id' => $teamsite->getId()], $result['items'][2]['target']);
         self::assertSame(['type' => 'news', 'id' => $news->getId()], $result['items'][3]['target']);
+        self::assertSame(['type' => 'teamsite', 'id' => $newTeamsite->getId()], $result['items'][4]['target']);
         $em->clear();
         self::assertSame($result, $this->call('menu_list')['menus'][0]);
     }
@@ -185,16 +201,18 @@ class MenuFaqToolsTest extends McpTestCase
         ], JSON_THROW_ON_ERROR));
         $response = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $tools = array_column($response['result']['tools'], null, 'name');
-        foreach (['menu_list', 'menu_update', 'faq_list', 'faq_update', 'faq_patch'] as $name) {
+        foreach (['menu_list', 'menu_update', 'teamsite_list', 'faq_list', 'faq_update', 'faq_patch'] as $name) {
             self::assertArrayHasKey($name, $tools);
         }
         self::assertTrue($tools['menu_list']['annotations']['readOnlyHint']);
+        self::assertTrue($tools['teamsite_list']['annotations']['readOnlyHint']);
         self::assertTrue($tools['faq_list']['annotations']['readOnlyHint']);
         self::assertTrue($tools['menu_update']['annotations']['destructiveHint']);
 
         $this->token = $this->createToken(3);
         foreach ([
             ['menu_list', []],
+            ['teamsite_list', []],
             ['menu_update', ['key' => 'main_menu', 'ops' => [['op' => 'remove', 'id' => 1]]]],
             ['faq_list', []],
             ['faq_update', ['id' => 1, 'fields' => ['question' => 'x']]],

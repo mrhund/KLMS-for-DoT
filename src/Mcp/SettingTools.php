@@ -82,7 +82,7 @@ final class SettingTools
         if (!$this->security->isGranted('ROLE_ADMIN_CONTENT')) {
             throw new ToolCallException(json_encode(['error' => [
                 'code' => 'forbidden',
-                'message' => 'Keine Berechtigung für dieses Tool.',
+                'message' => 'You do not have permission to use this tool.',
                 'details' => new \stdClass(),
             ]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
         }

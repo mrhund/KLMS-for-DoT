@@ -102,7 +102,7 @@ class McpHttpTest extends McpTestCase
         $em->clear();
 
         self::assertSame([], $this->call('content_list')['items']);
-        $this->assertToolError('news_list', [], 'Keine Berechtigung');
+        $this->assertToolError('news_list', [], 'You do not have permission');
     }
 
     public function testRevokedTokenCannotUseAnExistingSession(): void
