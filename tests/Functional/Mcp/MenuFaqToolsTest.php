@@ -19,6 +19,32 @@ use Ramsey\Uuid\Uuid;
 
 class MenuFaqToolsTest extends McpTestCase
 {
+    public function testFaqCreateUsesDefaultsAndExistingHtmlProcessing(): void
+    {
+        $this->initialize(4);
+        $created = $this->call('faq_create', [
+            'question' => 'Wann?', 'answer' => '<p>Jetzt</p><script>bad()</script>',
+        ]);
+        self::assertIsInt($created['id']);
+        self::assertSame('Wann?', $created['question']);
+        self::assertStringContainsString('Jetzt', $created['answer']);
+        self::assertStringNotContainsString('script', $created['answer']);
+        self::assertSame(0, $created['priority']);
+        self::assertTrue($created['active']);
+
+        $inactive = $this->call('faq_create', [
+            'question' => 'Wo?', 'answer' => '', 'priority' => 3, 'active' => false,
+        ]);
+        self::assertSame('', $inactive['answer']);
+        self::assertSame(3, $inactive['priority']);
+        self::assertFalse($inactive['active']);
+        self::assertSame([$created, $inactive], $this->call('faq_list')['items']);
+        self::assertSame([$created], $this->call('faq_list', ['activeOnly' => true])['items']);
+
+        $this->assertToolError('faq_create', ['question' => '   ', 'answer' => 'Text'], 'validation_failed');
+        self::assertSame(2, $this->call('faq_list')['total']);
+    }
+
     public function testFaqListUpdateAndPatch(): void
     {
         $this->initialize(4);
@@ -201,7 +227,7 @@ class MenuFaqToolsTest extends McpTestCase
         ], JSON_THROW_ON_ERROR));
         $response = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $tools = array_column($response['result']['tools'], null, 'name');
-        foreach (['menu_list', 'menu_update', 'teamsite_list', 'faq_list', 'faq_update', 'faq_patch'] as $name) {
+        foreach (['menu_list', 'menu_update', 'teamsite_list', 'faq_list', 'faq_create', 'faq_update', 'faq_patch'] as $name) {
             self::assertArrayHasKey($name, $tools);
         }
         self::assertTrue($tools['menu_list']['annotations']['readOnlyHint']);
@@ -215,6 +241,7 @@ class MenuFaqToolsTest extends McpTestCase
             ['teamsite_list', []],
             ['menu_update', ['key' => 'main_menu', 'ops' => [['op' => 'remove', 'id' => 1]]]],
             ['faq_list', []],
+            ['faq_create', ['question' => 'Question?', 'answer' => 'Answer']],
             ['faq_update', ['id' => 1, 'fields' => ['question' => 'x']]],
             ['faq_patch', ['id' => 1, 'edits' => [['oldText' => 'x', 'newText' => 'y']]]],
         ] as [$tool, $arguments]) {

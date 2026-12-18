@@ -9,7 +9,10 @@
             <h1 class="text-center">
                 Galerie
             </h1>
-            <p>Taucht ein in die Highlights vergangener Events! Hier findet ihr eine kleine Auswahl an Bildern, die die Atmosphäre, die Begeisterung und die besten Momente der DoT-LANs einfangen. Lasst euch inspirieren und freut euch auf das nächste Event!</p>
+            {% set galleryText = settings.get('lan.gallery.text') %}
+            {% if galleryText is not empty %}
+                <div>{{ galleryText|raw }}</div>
+            {% endif %}
             
             {% if eventsWithImages is empty %}
                 <div class="alert alert-info">

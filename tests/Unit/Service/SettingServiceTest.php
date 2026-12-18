@@ -38,4 +38,12 @@ class SettingServiceTest extends TestCase
         $this->assertTrue(SettingService::validKey($key));
         $this->assertEquals('Titel der Seite', SettingService::getDescription($key));
     }
+
+    public function testGalleryTextSetting()
+    {
+        $key = 'lan.gallery.text';
+        $this->assertTrue(SettingService::validKey($key));
+        $this->assertEquals('Galerie Einleitungstext', SettingService::getDescription($key));
+        $this->assertSame('', SettingService::getDefaultValue($key));
+    }
 }
