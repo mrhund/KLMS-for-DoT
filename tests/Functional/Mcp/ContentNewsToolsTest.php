@@ -48,14 +48,14 @@ class ContentNewsToolsTest extends McpTestCase
     {
         $this->initialize(4);
         $created = $this->call('content_create', ['title' => 'Seite', 'content' => '', 'alias' => 'belegt']);
-        $this->assertToolError('content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'Ungueltig'], 'alias:');
+        $this->assertToolError('content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'Ungueltig'], 'alias: Only lowercase letters and hyphens are allowed.');
         $result = $this->requestTool('content_create', ['title' => 'Neu', 'content' => '', 'alias' => ' belegt ']);
         self::assertTrue($result['isError'] ?? false);
         $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
         self::assertSame('alias_taken', $error['error']['code']);
         self::assertSame(['alias'], $error['error']['details']['fields']);
         $this->assertToolError('content_update', ['id' => $created['id'], 'fields' => ['title' => null]], 'title:');
-        $this->assertToolError('content_get', ['id' => $created['id'], 'alias' => 'belegt'], 'Genau eine');
+        $this->assertToolError('content_get', ['id' => $created['id'], 'alias' => 'belegt'], 'Provide exactly one of id or alias.');
         $withoutAlias = $this->call('content_create', ['title' => 'Ohne Alias', 'content' => '']);
         self::assertNull($withoutAlias['alias']);
         self::assertNull($withoutAlias['description']);
@@ -100,29 +100,35 @@ class ContentNewsToolsTest extends McpTestCase
     {
         $this->initialize(3);
         $cases = [
-            ['content_list', [], 'forbidden'],
-            ['news_get', ['id' => 99999], 'not_found'],
-            ['news_update', ['id' => 99999, 'fields' => ['title' => 'Neu']], 'not_found'],
-            ['news_create', ['title' => 'News', 'content' => '', 'publishedFrom' => 'tomorrow'], 'validation_failed'],
-            ['news_list', ['publishedAfter' => 'tomorrow'], 'validation_failed'],
+            ['content_list', [], 'forbidden', 'You do not have permission to use this tool.'],
+            ['news_get', ['id' => 99999], 'not_found', 'News not found.'],
+            ['news_update', ['id' => 99999, 'fields' => ['title' => 'Neu']], 'not_found', 'News not found.'],
+            ['news_patch', ['id' => 99999, 'edits' => [['oldText' => 'a', 'newText' => 'b']]], 'not_found', 'News not found.'],
+            ['news_create', ['title' => 'News', 'content' => '', 'publishedFrom' => 'tomorrow'], 'validation_failed', 'publishedFrom: Expected an ISO 8601 date with an offset.'],
+            ['news_create', ['title' => 'News', 'content' => '', 'publishedFrom' => '2025-02-30T12:00:00Z'], 'validation_failed', 'publishedFrom: Invalid date.'],
+            ['news_list', ['publishedAfter' => 'tomorrow'], 'validation_failed', 'publishedAfter: Expected an ISO 8601 date with an offset.'],
         ];
-        foreach ($cases as [$tool, $arguments, $code]) {
+        foreach ($cases as [$tool, $arguments, $code, $message]) {
             $result = $this->requestTool($tool, $arguments);
             self::assertTrue($result['isError'] ?? false);
             $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
             self::assertSame($code, $error['error']['code']);
+            self::assertSame($message, $error['error']['message']);
         }
         $this->token = $this->createToken(4);
         foreach ([
-            ['content_get', [], 'validation_failed'],
-            ['content_get', ['id' => 99999], 'not_found'],
-            ['content_update', ['id' => 99999, 'fields' => ['title' => 'Neu']], 'not_found'],
-            ['content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'Ungueltig'], 'validation_failed'],
-        ] as [$tool, $arguments, $code]) {
+            ['content_get', [], 'validation_failed', 'Provide exactly one of id or alias.'],
+            ['content_get', ['id' => 99999], 'not_found', 'Content not found.'],
+            ['content_update', ['id' => 99999, 'fields' => ['title' => 'Neu']], 'not_found', 'Content not found.'],
+            ['content_patch', ['id' => 99999, 'edits' => [['oldText' => 'a', 'newText' => 'b']]], 'not_found', 'Content not found.'],
+            ['content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'Ungueltig'], 'validation_failed', 'alias: Only lowercase letters and hyphens are allowed.'],
+            ['content_create', ['title' => ' ', 'content' => ''], 'validation_failed', 'title: The title cannot be blank.'],
+        ] as [$tool, $arguments, $code, $message]) {
             $result = $this->requestTool($tool, $arguments);
             self::assertTrue($result['isError'] ?? false);
             $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
             self::assertSame($code, $error['error']['code']);
+            self::assertSame($message, $error['error']['message']);
         }
     }
 
@@ -169,7 +175,7 @@ class ContentNewsToolsTest extends McpTestCase
             'title' => 'News', 'content' => '',
             'publishedFrom' => '2025-01-02T12:00:00Z',
             'publishedTo' => '2025-01-01T12:00:00Z',
-        ], 'publishedTo:');
+        ], 'publishedTo: This value should be greater than');
     }
 
     public function testNewsVisibilityWithOpenTimeLimits(): void
@@ -345,14 +351,14 @@ class ContentNewsToolsTest extends McpTestCase
     {
         $this->initialize(3);
         self::assertSame([], $this->call('news_list')['items']);
-        $this->assertToolError('content_list', [], 'Keine Berechtigung');
+        $this->assertToolError('content_list', [], 'You do not have permission');
     }
 
     public function testContentRoleCannotAccessNews(): void
     {
         $this->initialize(4);
         self::assertSame([], $this->call('content_list')['items']);
-        $this->assertToolError('news_list', [], 'Keine Berechtigung');
+        $this->assertToolError('news_list', [], 'You do not have permission');
     }
 
     public function testDiscoveredSchemasDescribePartialUpdates(): void

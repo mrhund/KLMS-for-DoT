@@ -11,6 +11,7 @@ use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class MediaTools extends AbstractFormTool
 {
@@ -19,9 +20,10 @@ final class MediaTools extends AbstractFormTool
         Security $security,
         UrlGeneratorInterface $router,
         EntityManagerInterface $entityManager,
+        TranslatorInterface $translator,
         private readonly MediaRepository $repository,
     ) {
-        parent::__construct($forms, $security, $router, $entityManager);
+        parent::__construct($forms, $security, $router, $entityManager, $translator);
     }
 
     #[McpTool(name: 'media_list', description: 'List media files. query searches the display and stored filenames; mimeType filters by exact MIME type. Includes images, documents and audio.', annotations: new ToolAnnotations(readOnlyHint: true))]

@@ -14,6 +14,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\UrlHelper;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Vich\UploaderBundle\Templating\Helper\UploaderHelper;
 
 final class NewsTools extends AbstractFormTool
@@ -23,12 +24,13 @@ final class NewsTools extends AbstractFormTool
         Security $security,
         UrlGeneratorInterface $router,
         EntityManagerInterface $entityManager,
+        TranslatorInterface $translator,
         private readonly NewsService $service,
         private readonly NewsRepository $repository,
         private readonly UploaderHelper $uploader,
         private readonly UrlHelper $urlHelper,
     ) {
-        parent::__construct($forms, $security, $router, $entityManager);
+        parent::__construct($forms, $security, $router, $entityManager, $translator);
     }
 
     #[McpTool(name: 'news_list', description: 'List news without HTML. activeOnly selects currently visible news; query searches titles. publishedAfter and publishedBefore are inclusive ISO 8601 timestamps with offset; news visibility must overlap the specified interval. For publishedBefore, a missing publishedFrom falls back to created; a missing publishedTo is unlimited. total counts matches before pagination.', annotations: new ToolAnnotations(readOnlyHint: true))]
@@ -177,7 +179,7 @@ final class NewsTools extends AbstractFormTool
     {
         $news = $this->service->getById($id);
         if (null === $news) {
-            throw $this->toolError('not_found', 'News nicht gefunden.');
+            throw $this->toolError('not_found', 'News not found.');
         }
 
         return $news;
@@ -199,16 +201,16 @@ final class NewsTools extends AbstractFormTool
     private function parseDate(string $value, string $field): \DateTimeImmutable
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/D', $value)) {
-            throw $this->toolError('validation_failed', $field.': ISO-8601-Datum mit Zeitzone erwartet.', ['fields' => [$field]]);
+            throw $this->toolError('validation_failed', $field.': Expected an ISO 8601 date with an offset.', ['fields' => [$field]]);
         }
         try {
             $date = new \DateTimeImmutable($value);
         } catch (\DateMalformedStringException) {
-            throw $this->toolError('validation_failed', $field.': Ungültiges Datum.', ['fields' => [$field]]);
+            throw $this->toolError('validation_failed', $field.': Invalid date.', ['fields' => [$field]]);
         }
         $errors = \DateTimeImmutable::getLastErrors();
         if (false !== $errors && ($errors['warning_count'] || $errors['error_count'])) {
-            throw $this->toolError('validation_failed', $field.': Ungültiges Datum.', ['fields' => [$field]]);
+            throw $this->toolError('validation_failed', $field.': Invalid date.', ['fields' => [$field]]);
         }
 
         return $date;

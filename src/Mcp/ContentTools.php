@@ -15,6 +15,7 @@ use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class ContentTools extends AbstractFormTool
 {
@@ -23,10 +24,11 @@ final class ContentTools extends AbstractFormTool
         Security $security,
         UrlGeneratorInterface $router,
         private readonly EntityManagerInterface $entityManager,
+        TranslatorInterface $translator,
         private readonly ContentService $service,
         private readonly NavigationNodeRepository $navigationNodes,
     ) {
-        parent::__construct($forms, $security, $router, $entityManager);
+        parent::__construct($forms, $security, $router, $entityManager, $translator);
     }
 
     #[McpTool(name: 'content_list', description: 'List content pages. includeContent adds HTML; by default all pages are returned, limit and offset enable pagination. inMenu indicates a structured navigation link, not public accessibility.', annotations: new ToolAnnotations(readOnlyHint: true))]
@@ -67,11 +69,11 @@ final class ContentTools extends AbstractFormTool
     {
         $this->requireRole('ROLE_ADMIN_CONTENT');
         if ((null === $id) === (null === $alias)) {
-            throw $this->toolError('validation_failed', 'Genau eine ID oder ein Alias muss angegeben werden.', ['fields' => ['id', 'alias']]);
+            throw $this->toolError('validation_failed', 'Provide exactly one of id or alias.', ['fields' => ['id', 'alias']]);
         }
         $content = null !== $id ? $this->service->getById($id) : $this->service->getByAlias($alias);
         if (null === $content) {
-            throw $this->toolError('not_found', 'Content nicht gefunden.');
+            throw $this->toolError('not_found', 'Content not found.');
         }
 
         return $this->details($content);
@@ -106,7 +108,7 @@ final class ContentTools extends AbstractFormTool
         $this->requireRole('ROLE_ADMIN_CONTENT');
         $entity = $this->service->getById($id);
         if (null === $entity) {
-            throw $this->toolError('not_found', 'Content nicht gefunden.');
+            throw $this->toolError('not_found', 'Content not found.');
         }
         $write = function () use ($entity, $fields): array {
             $this->submitContent($entity, $fields);

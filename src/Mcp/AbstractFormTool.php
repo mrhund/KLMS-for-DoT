@@ -9,6 +9,7 @@ use Mcp\Exception\ToolCallException;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 abstract class AbstractFormTool
 {
@@ -17,6 +18,7 @@ abstract class AbstractFormTool
         private readonly Security $security,
         protected readonly UrlGeneratorInterface $router,
         private readonly EntityManagerInterface $entityManager,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -24,16 +26,16 @@ abstract class AbstractFormTool
     {
         if (!$this->security->isGranted($role)) {
             if ($structuredError) {
-                throw $this->toolError('forbidden', 'Keine Berechtigung für dieses Tool.');
+                throw $this->toolError('forbidden', 'You do not have permission to use this tool.');
             }
-            throw new ToolCallException('Keine Berechtigung für dieses Tool.');
+            throw new ToolCallException('You do not have permission to use this tool.');
         }
     }
 
     protected function submit(string $type, object $entity, array $data, array $options = []): void
     {
         if (array_key_exists('title', $data) && (null === $data['title'] || '' === trim($data['title']))) {
-            throw $this->toolError('validation_failed', 'title: Der Titel darf nicht leer sein.', ['fields' => ['title']]);
+            throw $this->toolError('validation_failed', 'title: The title cannot be blank.', ['fields' => ['title']]);
         }
 
         $form = $this->forms->create($type, $entity, ['csrf_protection' => false] + $options);
@@ -42,7 +44,16 @@ abstract class AbstractFormTool
             $errors = [];
             $fields = [];
             foreach ($form->getErrors(true) as $error) {
-                $errors[] = $error->getOrigin()->getName().': '.$error->getMessage();
+                $message = match ($error->getMessageTemplate()) {
+                    'Nur Kleinbuchstaben und Bindestriche sind hier erlaubt.' => 'Only lowercase letters and hyphens are allowed.',
+                    default => $error->getMessageTemplate(),
+                };
+                $errors[] = $error->getOrigin()->getName().': '.$this->translator->trans(
+                    $message,
+                    $error->getMessageParameters(),
+                    'mcp',
+                    'en',
+                );
                 $fields[] = $error->getOrigin()->getName();
             }
             throw $this->toolError('validation_failed', implode("\n", $errors), ['fields' => array_values(array_unique($fields))]);

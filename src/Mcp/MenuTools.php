@@ -9,6 +9,7 @@ use App\Entity\NavigationNodeContent;
 use App\Entity\NavigationNodeRoot;
 use App\Entity\NavigationNodeTeamsite;
 use App\Entity\News;
+use App\Entity\Teamsite;
 use App\Repository\NavigationRepository;
 use App\Service\NavigationService;
 use Doctrine\DBAL\LockMode;
@@ -19,6 +20,7 @@ use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class MenuTools extends AbstractFormTool
 {
@@ -27,10 +29,11 @@ final class MenuTools extends AbstractFormTool
         Security $security,
         UrlGeneratorInterface $router,
         private readonly EntityManagerInterface $em,
+        TranslatorInterface $translator,
         private readonly NavigationRepository $repository,
         private readonly NavigationService $service,
     ) {
-        parent::__construct($forms, $security, $router, $em);
+        parent::__construct($forms, $security, $router, $em, $translator);
     }
 
     #[McpTool(name: 'menu_list', description: 'List existing main and footer navigation trees without creating missing menus.', annotations: new ToolAnnotations(readOnlyHint: true))]
@@ -41,6 +44,18 @@ final class MenuTools extends AbstractFormTool
         usort($menus, fn (Navigation $a, Navigation $b) => strcmp($a->getName(), $b->getName()));
 
         return ['menus' => array_map(fn (Navigation $menu) => $this->describe($menu), $menus)];
+    }
+
+    #[McpTool(name: 'teamsite_list', description: 'List teamsites available as menu targets.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    public function listTeamsites(): array
+    {
+        $this->requireRole('ROLE_ADMIN_CONTENT', true);
+        $teamsites = $this->em->getRepository(Teamsite::class)->findBy([], ['id' => 'ASC']);
+
+        return ['items' => array_map(fn (Teamsite $teamsite) => [
+            'id' => $teamsite->getId(),
+            'title' => $teamsite->getTitle(),
+        ], $teamsites)];
     }
 
     #[McpTool(name: 'menu_update', description: 'Atomically apply add, move, rename and remove operations to an existing menu. parentId may be null for the root. Node IDs may change after saving. No conflict detection is available.', annotations: new ToolAnnotations(destructiveHint: true))]
@@ -57,7 +72,7 @@ final class MenuTools extends AbstractFormTool
                 'url' => ['type' => 'string'],
                 'target' => [
                     'type' => 'object',
-                    'properties' => ['type' => ['type' => 'string', 'enum' => ['content', 'news']], 'id' => ['type' => 'integer']],
+                    'properties' => ['type' => ['type' => 'string', 'enum' => ['content', 'news', 'teamsite']], 'id' => ['type' => 'integer']],
                     'required' => ['type', 'id'],
                     'additionalProperties' => false,
                 ],
@@ -239,11 +254,19 @@ final class MenuTools extends AbstractFormTool
         $targetId = null;
         if (isset($op['target'])) {
             $target = $op['target'];
-            $class = 'content' === $target['type'] ? Content::class : News::class;
+            $class = match ($target['type']) {
+                'content' => Content::class,
+                'news' => News::class,
+                'teamsite' => Teamsite::class,
+            };
             if (null === $this->em->find($class, $target['id'])) {
                 throw $this->toolError('not_found', 'Menu target not found.', ['opIndex' => $index]);
             }
-            $type = 'content' === $target['type'] ? NavigationNode::NAV_NODE_TYPE_CONTENT : NavigationNode::NAV_NODE_TYPE_PATH;
+            $type = match ($target['type']) {
+                'content' => NavigationNode::NAV_NODE_TYPE_CONTENT,
+                'news' => NavigationNode::NAV_NODE_TYPE_PATH,
+                'teamsite' => NavigationNode::NAV_NODE_TYPE_TEAMSITE,
+            };
             $targetId = $target['id'];
             $path = '/'.$target['type'].'/'.$target['id'];
         } elseif (isset($op['url'])) {

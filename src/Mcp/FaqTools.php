@@ -14,6 +14,7 @@ use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class FaqTools extends AbstractFormTool
 {
@@ -22,10 +23,11 @@ final class FaqTools extends AbstractFormTool
         Security $security,
         UrlGeneratorInterface $router,
         private readonly EntityManagerInterface $em,
+        TranslatorInterface $translator,
         private readonly FaqRepository $repository,
         private readonly FaqService $service,
     ) {
-        parent::__construct($forms, $security, $router, $em);
+        parent::__construct($forms, $security, $router, $em, $translator);
     }
 
     #[McpTool(name: 'faq_list', description: 'List FAQs ordered by priority. Includes active and inactive FAQs unless activeOnly is true.', annotations: new ToolAnnotations(readOnlyHint: true))]
