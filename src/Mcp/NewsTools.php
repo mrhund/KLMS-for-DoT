@@ -5,6 +5,7 @@ namespace App\Mcp;
 use App\Entity\News;
 use App\Form\NewsType;
 use App\Service\NewsService;
+use Doctrine\ORM\EntityManagerInterface;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Exception\ToolCallException;
@@ -20,11 +21,12 @@ final class NewsTools extends AbstractFormTool
         FormFactoryInterface $forms,
         Security $security,
         UrlGeneratorInterface $router,
+        EntityManagerInterface $entityManager,
         private readonly NewsService $service,
         private readonly UploaderHelper $uploader,
         private readonly UrlHelper $urlHelper,
     ) {
-        parent::__construct($forms, $security, $router);
+        parent::__construct($forms, $security, $router, $entityManager);
     }
 
     #[McpTool(name: 'news_list', description: 'List all news, including inactive entries, without HTML. limit is a positive count and offset is zero-based.')]
@@ -43,7 +45,7 @@ final class NewsTools extends AbstractFormTool
         return $this->details($this->find($id));
     }
 
-    #[McpTool(name: 'news_create', description: 'Create news with an HTML body. Dates must be ISO 8601 with timezone (e.g. 2026-01-02T12:30:00+01:00); converted to the app timezone and stored to the minute.')]
+    #[McpTool(name: 'news_create', description: 'Create news with an HTML body. publishedFrom is the start of visibility, publishedTo the end; null means no corresponding time limit. If both are null, the news is immediately visible indefinitely. Dates must be ISO 8601 with timezone (e.g. 2026-01-02T12:30:00+01:00); converted to the app timezone and stored to the minute. Suggested HTML style: Bootstrap classes such as mb-5 and btn btn-primary, centered h1 and h4 section headings; external links opening in a new tab should use target="_blank" rel="noopener". Scripts are removed.')]
     public function create(
         #[Schema(minLength: 1, maxLength: 255)] string $title,
         string $content,
@@ -59,7 +61,7 @@ final class NewsTools extends AbstractFormTool
         return $this->details($entity);
     }
 
-    #[McpTool(name: 'news_update', description: 'Partially update news; the image is unchanged. Omitted fields stay unchanged; null clears a field (title cannot be cleared). Content is HTML. Dates must be ISO 8601 with timezone and are stored to the minute in the app timezone.')]
+    #[McpTool(name: 'news_update', description: 'Partially update news; the image is unchanged. Omitted fields stay unchanged; null clears a field (title cannot be cleared). publishedFrom and publishedTo set the visibility start and end; null removes the corresponding time limit, and both null means immediately visible indefinitely. Dates must be ISO 8601 with timezone and are stored to the minute in the app timezone. Suggested HTML style: Bootstrap classes such as mb-5 and btn btn-primary, centered h1 and h4 section headings; external links opening in a new tab should use target="_blank" rel="noopener". Scripts are removed. expectedLastModified optionally checks for changes at second precision.')]
     public function update(
         int $id,
         #[Schema(type: 'object', properties: [
@@ -68,13 +70,59 @@ final class NewsTools extends AbstractFormTool
             'publishedFrom' => ['type' => ['string', 'null']],
             'publishedTo' => ['type' => ['string', 'null']],
         ], additionalProperties: false)] array $fields,
+        ?string $expectedLastModified = null,
     ): array {
         $this->requireRole('ROLE_ADMIN_NEWS');
         $entity = $this->find($id);
-        $this->submit(NewsType::class, $entity, $this->normalizeDates($fields), ['html5_dates' => true]);
-        $this->service->save($entity);
+        $write = function () use ($entity, $fields): array {
+            $this->submit(NewsType::class, $entity, $this->normalizeDates($fields), ['html5_dates' => true]);
+            $this->service->save($entity);
 
-        return $this->details($entity);
+            return $this->details($entity);
+        };
+
+        return null === $expectedLastModified ? $write() : $this->guardedWrite($entity, $expectedLastModified, $write);
+    }
+
+    #[McpTool(name: 'news_patch', description: 'Replace exact HTML text in order. Each oldText must occur exactly once; all edits are atomic. Use dryRun to preview the actual processed HTML diff. Suggested style: Bootstrap classes such as mb-5 and btn btn-primary, centered h1 and h4 section headings; external links opening in a new tab should use target="_blank" rel="noopener". Scripts are removed.')]
+    public function patch(
+        int $id,
+        #[Schema(minItems: 1, maxItems: 50, items: [
+            'type' => 'object',
+            'properties' => ['oldText' => ['type' => 'string', 'minLength' => 1], 'newText' => ['type' => 'string']],
+            'required' => ['oldText', 'newText'],
+            'additionalProperties' => false,
+        ])] array $edits,
+        ?string $expectedLastModified = null,
+        bool $dryRun = false,
+    ): array {
+        $this->requireRole('ROLE_ADMIN_NEWS', true);
+        $entity = $this->service->getById($id);
+        if (null === $entity) {
+            throw $this->toolError('not_found', 'News not found.');
+        }
+
+        return $this->guardedWrite($entity, $expectedLastModified, function () use ($entity, $edits, $dryRun): array {
+            $before = $entity->getContent() ?? '';
+            $html = $this->applyEdits($before, $edits);
+            $modifierId = $entity->getModifierId();
+            try {
+                $this->submitPatchedHtml(NewsType::class, $entity, $html, ['html5_dates' => true]);
+                $diff = $this->htmlDiff($before, $entity->getContent() ?? '');
+            } finally {
+                if ($dryRun) {
+                    $entity->setContent($before);
+                    $entity->setModifierId($modifierId);
+                }
+            }
+            if (!$dryRun) {
+                $this->service->save($entity);
+            }
+
+            $details = $this->details($entity);
+            unset($details['content']);
+            return $details + ['editsApplied' => count($edits), 'dryRun' => $dryRun, 'diff' => $diff];
+        });
     }
 
     private function find(int $id): News
@@ -117,8 +165,8 @@ final class NewsTools extends AbstractFormTool
         return [
             'id' => $news->getId(),
             'title' => $news->getTitle(),
-            'publishedFrom' => $news->getPublishedFrom()?->format(\DateTimeInterface::ATOM),
-            'publishedTo' => $news->getPublishedTo()?->format(\DateTimeInterface::ATOM),
+            'publishedFrom' => $this->formatTimestamp($news->getPublishedFrom()),
+            'publishedTo' => $this->formatTimestamp($news->getPublishedTo()),
             'isActive' => $news->isActive(),
             'hasImage' => !empty($news->getImage()?->getName()),
         ];
