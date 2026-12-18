@@ -87,6 +87,8 @@ yarn install
 yarn encore prod
 ```
 
+The DoT-LAN layout references `public/media/dot25-video-hero.mp4` and `public/media/header_dot_bg.jpg` for the homepage header. These media files are not tracked in Git and must be present on the server.
+
 To create the database schema and finalize the installation, run in the following commands in your KLMS source dir (`bin/console` is a PHP script provided by KLMS):
 ```
 bin/console doctrine:schema:create
