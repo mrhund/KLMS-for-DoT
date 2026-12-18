@@ -12,9 +12,6 @@
 			{% include 'site/components/topBar/lanStatus.html.twig' %}
 		{% endif %}
 	</div>
-	{% if is_granted('IS_AUTHENTICATED_REMEMBERED') and settings.get('community.enabled', false) %}
-		<div>{% include 'site/components/topBar/communityDropdown.html.twig' %}</div>
-	{% endif %}
 	<div>
 		{% if app.user.user is defined %}
 			{% include 'site/components/topBar/userDropdown.html.twig' %}

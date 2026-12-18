@@ -221,6 +221,12 @@ class ContentNewsToolsTest extends McpTestCase
         $this->call('news_create', ['title' => 'Treffen davor', 'content' => '', 'publishedTo' => '2025-01-10T11:59:00Z']);
         $this->call('news_create', ['title' => 'Treffen danach', 'content' => '', 'publishedFrom' => '2025-01-20T12:01:00Z']);
         $this->call('news_create', ['title' => 'Anderes', 'content' => '']);
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $em->getConnection()->executeStatement(
+            'UPDATE news SET created = ? WHERE id IN (?, ?)',
+            ['2024-01-01 00:00:00', $always['id'], $atStart['id']],
+        );
+        $em->clear();
         $filters = [
             'query' => 'TREFFEN',
             'publishedAfter' => '2025-01-10T13:00:00+01:00',
@@ -246,6 +252,36 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertSame($fractional['total'] - 1, $this->call('news_list', $filters)['total']);
         $this->assertToolError('news_list', ['publishedAfter' => '2025-01-20T00:00:00Z', 'publishedBefore' => '2025-01-10T00:00:00Z'], 'validation_failed');
         $this->assertToolError('news_list', ['publishedAfter' => '2025-02-30T00:00:00Z'], 'publishedAfter:');
+    }
+
+    public function testNewsPublishedBeforeUsesCreatedWhenStartIsUnset(): void
+    {
+        $this->initialize(3);
+        $older = $this->call('news_create', ['title' => 'Alt', 'content' => '']);
+        $boundary = $this->call('news_create', ['title' => 'Grenze', 'content' => '']);
+        $newer = $this->call('news_create', ['title' => 'Neu', 'content' => '']);
+        $explicit = $this->call('news_create', ['title' => 'Explizit', 'content' => '', 'publishedFrom' => '2024-12-01T00:00:00Z']);
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $connection = $em->getConnection();
+        $timezone = new \DateTimeZone(date_default_timezone_get());
+        foreach ([
+            [$older['id'], '2024-12-31T23:59:59Z'],
+            [$boundary['id'], '2025-01-01T00:00:00Z'],
+            [$newer['id'], '2025-01-01T00:00:01Z'],
+            [$explicit['id'], '2026-01-01T00:00:00Z'],
+        ] as [$id, $date]) {
+            $stored = (new \DateTimeImmutable($date))->setTimezone($timezone)->format('Y-m-d H:i:s');
+            $connection->executeStatement('UPDATE news SET created = ? WHERE id = ?', [$stored, $id]);
+        }
+        $em->clear();
+
+        $result = $this->call('news_list', ['publishedBefore' => '2025-01-01T01:00:00+01:00']);
+        $ids = array_column($result['items'], 'id');
+        sort($ids);
+        $expected = [$older['id'], $boundary['id'], $explicit['id']];
+        sort($expected);
+        self::assertSame($expected, $ids);
+        self::assertSame(3, $result['total']);
     }
 
     public function testTimestampsUseViennaOffsetsAndSupportConflictChecks(): void
