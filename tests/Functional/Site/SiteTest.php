@@ -4,8 +4,11 @@ namespace App\Tests\Functional\Site;
 
 use App\DataFixtures\NavigationFixture;
 use App\DataFixtures\SettingsFixture;
+use App\Entity\GalleryEvent;
+use App\Entity\GalleryImage;
 use App\Service\SettingService;
 use App\Tests\Functional\DatabaseWebTestCase;
+use Doctrine\ORM\EntityManagerInterface;
 
 class SiteTest extends DatabaseWebTestCase
 {
@@ -71,6 +74,30 @@ class SiteTest extends DatabaseWebTestCase
         $this->assertResponseIsSuccessful();
         $this->assertSelectorTextContains('#main', 'Galerie-Konfiguration funktioniert');
         $this->assertSelectorExists('#main strong');
+    }
+
+    public function testGalleryDisplaysAllEventsWithoutFilter(): void
+    {
+        $this->databaseTool->loadFixtures([]);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        foreach (['Event Eins', 'Event Zwei'] as $priority => $name) {
+            $event = (new GalleryEvent())->setName($name)->setPriority($priority);
+            $image = (new GalleryImage())->setGalleryEvent($event);
+            $image->setImageName('bild.jpg');
+            $em->persist($event);
+            $em->persist($image);
+        }
+        $em->flush();
+        $em->clear();
+
+        $this->client->request('GET', '/gallery');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorNotExists('[aria-label="Event Navigation"]');
+        $this->assertSelectorCount(2, '.event-section');
+        $this->assertSelectorTextContains('#main', 'Event Eins');
+        $this->assertSelectorTextContains('#main', 'Event Zwei');
+        $this->assertSelectorCount(2, '.event-section a.glightbox');
     }
 
     public function testNavigation()
