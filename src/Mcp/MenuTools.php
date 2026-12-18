@@ -111,11 +111,11 @@ final class MenuTools extends AbstractFormTool
             'key' => $menu->getName(),
             'rootId' => $root->id,
             'maxDepth' => $menu->getMaxDepth(),
-            'items' => array_map(fn (\stdClass $node) => $this->describeNode($node), $root->children),
+            'items' => array_map(fn (\stdClass $node, int $position) => $this->describeNode($node, $position), $root->children, array_keys($root->children)),
         ];
     }
 
-    private function describeNode(\stdClass $node): array
+    private function describeNode(\stdClass $node, int $position): array
     {
         $target = match ($node->type) {
             NavigationNode::NAV_NODE_TYPE_CONTENT, NavigationNode::NAV_NODE_TYPE_TEAMSITE => ['type' => $node->type, 'id' => $node->targetId],
@@ -128,9 +128,10 @@ final class MenuTools extends AbstractFormTool
         return [
             'id' => $node->id,
             'label' => $node->name,
+            'position' => $position,
             'target' => $target,
             'url' => $node->path,
-            'children' => array_map(fn (\stdClass $child) => $this->describeNode($child), $node->children),
+            'children' => array_map(fn (\stdClass $child, int $position) => $this->describeNode($child, $position), $node->children, array_keys($node->children)),
         ];
     }
 

@@ -40,8 +40,8 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertNull($cleared['alias']);
         self::assertSame('', $cleared['content']);
         $list = $this->call('content_list');
-        self::assertCount(1, $list);
-        self::assertArrayNotHasKey('content', $list[0]);
+        self::assertSame(1, $list['total']);
+        self::assertArrayNotHasKey('content', $list['items'][0]);
     }
 
     public function testContentValidationErrors(): void
@@ -77,6 +77,55 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertSame(Uuid::fromInteger('3')->toString(), $updated['modifierId']);
     }
 
+    public function testContentUpdateReportsAliasCollisionsAndPreservesData(): void
+    {
+        $this->initialize(4);
+        $this->call('content_create', ['title' => 'Belegt', 'content' => '', 'alias' => 'belegt']);
+        $page = $this->call('content_create', ['title' => 'Seite', 'content' => 'Text', 'alias' => 'seite']);
+        foreach ([[], ['expectedLastModified' => $page['lastModified']]] as $extra) {
+            $result = $this->requestTool('content_update', [
+                'id' => $page['id'], 'fields' => ['alias' => 'belegt', 'title' => 'Nicht speichern'],
+            ] + $extra);
+            self::assertTrue($result['isError'] ?? false);
+            $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame('alias_taken', $error['error']['code']);
+            self::assertSame(['alias'], $error['error']['details']['fields']);
+            self::assertSame($page, $this->call('content_get', ['id' => $page['id']]));
+        }
+        $updated = $this->call('content_update', ['id' => $page['id'], 'fields' => ['alias' => 'seite', 'title' => 'Neu']]);
+        self::assertSame('Neu', $updated['title']);
+    }
+
+    public function testContentAndNewsUseStructuredErrors(): void
+    {
+        $this->initialize(3);
+        $cases = [
+            ['content_list', [], 'forbidden'],
+            ['news_get', ['id' => 99999], 'not_found'],
+            ['news_update', ['id' => 99999, 'fields' => ['title' => 'Neu']], 'not_found'],
+            ['news_create', ['title' => 'News', 'content' => '', 'publishedFrom' => 'tomorrow'], 'validation_failed'],
+            ['news_list', ['publishedAfter' => 'tomorrow'], 'validation_failed'],
+        ];
+        foreach ($cases as [$tool, $arguments, $code]) {
+            $result = $this->requestTool($tool, $arguments);
+            self::assertTrue($result['isError'] ?? false);
+            $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($code, $error['error']['code']);
+        }
+        $this->token = $this->createToken(4);
+        foreach ([
+            ['content_get', [], 'validation_failed'],
+            ['content_get', ['id' => 99999], 'not_found'],
+            ['content_update', ['id' => 99999, 'fields' => ['title' => 'Neu']], 'not_found'],
+            ['content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'Ungueltig'], 'validation_failed'],
+        ] as [$tool, $arguments, $code]) {
+            $result = $this->requestTool($tool, $arguments);
+            self::assertTrue($result['isError'] ?? false);
+            $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($code, $error['error']['code']);
+        }
+    }
+
     public function testNewsDatesSanitizationAndImagePreservation(): void
     {
         $this->initialize(3);
@@ -105,9 +154,9 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertStringEndsWith('/images/news/example.jpg', $updated['imageUrl']);
         self::assertSame($updated, $this->call('news_get', ['id' => $created['id']]));
         $list = $this->call('news_list', ['limit' => 1, 'offset' => 0]);
-        self::assertCount(1, $list);
-        self::assertArrayNotHasKey('content', $list[0]);
-        self::assertSame([], $this->call('news_list', ['limit' => 1, 'offset' => 1]));
+        self::assertSame(1, $list['total']);
+        self::assertArrayNotHasKey('content', $list['items'][0]);
+        self::assertSame([], $this->call('news_list', ['limit' => 1, 'offset' => 1])['items']);
     }
 
     public function testNewsRejectsInvalidDates(): void
@@ -140,6 +189,65 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertTrue($updated['isActive']);
     }
 
+    public function testContentListPaginationAndOptionalHtml(): void
+    {
+        $this->initialize(4);
+        $first = $this->call('content_create', ['title' => 'Erste', 'content' => '<p>Erste</p>']);
+        $second = $this->call('content_create', ['title' => 'Zweite', 'content' => '<p>Zweite</p>']);
+        $all = $this->call('content_list');
+        self::assertSame(2, $all['total']);
+        self::assertNull($all['limit']);
+        self::assertSame(0, $all['offset']);
+        self::assertSame([$first['id'], $second['id']], array_column($all['items'], 'id'));
+        self::assertSame($first['created'], $all['items'][0]['created']);
+        self::assertFalse($all['items'][0]['inMenu']);
+        self::assertArrayNotHasKey('content', $all['items'][0]);
+
+        $page = $this->call('content_list', ['limit' => 1, 'offset' => 1, 'includeContent' => true]);
+        self::assertSame(2, $page['total']);
+        self::assertSame(1, $page['limit']);
+        self::assertSame(1, $page['offset']);
+        self::assertSame($second['id'], $page['items'][0]['id']);
+        self::assertSame($second['content'], $page['items'][0]['content']);
+        self::assertSame([], $this->call('content_list', ['offset' => 2])['items']);
+    }
+
+    public function testNewsListFiltersBeforePagination(): void
+    {
+        $this->initialize(3);
+        $always = $this->call('news_create', ['title' => 'Treffen 100%', 'content' => '']);
+        $atStart = $this->call('news_create', ['title' => 'Treffen Ende', 'content' => '', 'publishedTo' => '2025-01-10T12:00:00Z']);
+        $atEnd = $this->call('news_create', ['title' => 'Treffen Beginn', 'content' => '', 'publishedFrom' => '2025-01-20T12:00:00Z']);
+        $this->call('news_create', ['title' => 'Treffen davor', 'content' => '', 'publishedTo' => '2025-01-10T11:59:00Z']);
+        $this->call('news_create', ['title' => 'Treffen danach', 'content' => '', 'publishedFrom' => '2025-01-20T12:01:00Z']);
+        $this->call('news_create', ['title' => 'Anderes', 'content' => '']);
+        $filters = [
+            'query' => 'TREFFEN',
+            'publishedAfter' => '2025-01-10T13:00:00+01:00',
+            'publishedBefore' => '2025-01-20T13:00:00+01:00',
+        ];
+        $result = $this->call('news_list', $filters + ['limit' => 2]);
+        self::assertSame(3, $result['total']);
+        self::assertSame(2, $result['limit']);
+        self::assertCount(2, $result['items']);
+        $next = $this->call('news_list', $filters + ['limit' => 2, 'offset' => 2]);
+        self::assertSame(3, $next['total']);
+        $ids = array_column(array_merge($result['items'], $next['items']), 'id');
+        sort($ids);
+        $expected = [$always['id'], $atStart['id'], $atEnd['id']];
+        sort($expected);
+        self::assertSame($expected, $ids);
+        self::assertArrayHasKey('created', $result['items'][0]);
+        self::assertArrayHasKey('lastModified', $result['items'][0]);
+        self::assertSame(1, $this->call('news_list', ['query' => '100%'])['total']);
+        self::assertSame(4, $this->call('news_list', ['activeOnly' => true])['total']);
+        $fractional = $this->call('news_list', $filters + ['offset' => 0]);
+        $filters['publishedAfter'] = '2025-01-10T12:00:00.001Z';
+        self::assertSame($fractional['total'] - 1, $this->call('news_list', $filters)['total']);
+        $this->assertToolError('news_list', ['publishedAfter' => '2025-01-20T00:00:00Z', 'publishedBefore' => '2025-01-10T00:00:00Z'], 'validation_failed');
+        $this->assertToolError('news_list', ['publishedAfter' => '2025-02-30T00:00:00Z'], 'publishedAfter:');
+    }
+
     public function testTimestampsUseViennaOffsetsAndSupportConflictChecks(): void
     {
         $originalTimezone = date_default_timezone_get();
@@ -156,7 +264,8 @@ class ContentNewsToolsTest extends McpTestCase
             $page = $this->call('content_get', ['id' => $page['id']]);
             self::assertSame('2025-01-02T13:00:00+01:00', $page['created']);
             self::assertSame('2025-07-02T14:00:00+02:00', $page['lastModified']);
-            self::assertSame($page['lastModified'], $this->call('content_list')[0]['lastModified']);
+            self::assertSame($page['created'], $this->call('content_list')['items'][0]['created']);
+            self::assertSame($page['lastModified'], $this->call('content_list')['items'][0]['lastModified']);
             $updated = $this->call('content_update', [
                 'id' => $page['id'], 'fields' => ['title' => 'Neu'], 'expectedLastModified' => $page['lastModified'],
             ]);
@@ -180,8 +289,10 @@ class ContentNewsToolsTest extends McpTestCase
             self::assertSame('2025-07-02T14:00:00+02:00', $news['lastModified']);
             self::assertSame($news, $this->call('news_get', ['id' => $news['id']]));
             $list = $this->call('news_list');
-            self::assertSame($news['publishedFrom'], $list[0]['publishedFrom']);
-            self::assertSame($news['publishedTo'], $list[0]['publishedTo']);
+            self::assertSame($news['publishedFrom'], $list['items'][0]['publishedFrom']);
+            self::assertSame($news['publishedTo'], $list['items'][0]['publishedTo']);
+            self::assertSame($news['created'], $list['items'][0]['created']);
+            self::assertSame($news['lastModified'], $list['items'][0]['lastModified']);
             $patched = $this->call('news_patch', [
                 'id' => $news['id'], 'edits' => [['oldText' => 'Alt', 'newText' => 'Neu']],
                 'expectedLastModified' => $news['lastModified'],
@@ -197,14 +308,14 @@ class ContentNewsToolsTest extends McpTestCase
     public function testRoleIsolation(): void
     {
         $this->initialize(3);
-        self::assertSame([], $this->call('news_list'));
+        self::assertSame([], $this->call('news_list')['items']);
         $this->assertToolError('content_list', [], 'Keine Berechtigung');
     }
 
     public function testContentRoleCannotAccessNews(): void
     {
         $this->initialize(4);
-        self::assertSame([], $this->call('content_list'));
+        self::assertSame([], $this->call('content_list')['items']);
         $this->assertToolError('news_list', [], 'Keine Berechtigung');
     }
 
@@ -222,6 +333,9 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertStringContainsString('DoT-LAN Website (KLMS)', $tools['ping']['description']);
         self::assertStringContainsString('alias_taken', $tools['content_create']['description']);
         self::assertStringContainsString('both are null', $tools['news_create']['description']);
+        foreach (['ping', 'content_get', 'news_get'] as $name) {
+            self::assertTrue($tools[$name]['annotations']['readOnlyHint']);
+        }
         foreach (['content_create', 'content_update', 'content_patch', 'news_create', 'news_update', 'news_patch'] as $name) {
             self::assertStringContainsString('rel="noopener"', $tools[$name]['description']);
         }

@@ -29,6 +29,9 @@ class PatchAndSettingToolsTest extends McpTestCase
         self::assertSame(2, $preview['editsApplied']);
         self::assertStringContainsString('75', $preview['diff']);
         self::assertArrayNotHasKey('content', $preview);
+        foreach (['created', 'lastModified', 'authorId', 'modifierId', 'publicUrl', 'adminEditUrl'] as $field) {
+            self::assertSame($created[$field], $preview[$field]);
+        }
         self::assertSame($created, $this->call('content_get', ['id' => $created['id']]));
 
         $result = $this->call('content_patch', [
@@ -86,6 +89,62 @@ class PatchAndSettingToolsTest extends McpTestCase
         self::assertStringContainsString('Neu', $saved['content']);
         self::assertStringNotContainsString('script', $saved['content']);
         $this->assertErrorCode('news_patch', ['id' => 99999, 'edits' => $args['edits']], 'not_found');
+    }
+
+    public function testPatchDiffShowsUnicodeContextAndMultipleChanges(): void
+    {
+        $this->initialize(4);
+        $prefix = str_repeat('ä', 60);
+        $suffix = str_repeat('ö', 60);
+        $page = $this->call('content_create', [
+            'title' => 'Seite',
+            'content' => '<p>'.$prefix.' DoT-LAN26 und Preis 69 '.$suffix.'</p>',
+        ]);
+        $args = [
+            'id' => $page['id'],
+            'edits' => [
+                ['oldText' => 'DoT-LAN26', 'newText' => 'DoT-LAN27'],
+                ['oldText' => 'Preis 69', 'newText' => 'Preis 75'],
+            ],
+        ];
+        $preview = $this->call('content_patch', $args + ['dryRun' => true]);
+        $diff = $preview['diff'];
+        self::assertStringContainsString('DoT-LAN26 und Preis 69', $diff);
+        self::assertStringContainsString('DoT-LAN27 und Preis 75', $diff);
+        self::assertStringContainsString(str_repeat('ä', 40), $diff);
+        self::assertStringContainsString(str_repeat('ö', 40), $diff);
+        self::assertStringNotContainsString($prefix, $diff);
+        self::assertStringNotContainsString($suffix, $diff);
+        self::assertTrue(mb_check_encoding($diff, 'UTF-8'));
+        self::assertSame($diff, $this->call('content_patch', $args)['diff']);
+    }
+
+    public function testNewsPatchDiffIncludesContextAndHandlesNoChange(): void
+    {
+        $this->initialize(3);
+        $news = $this->call('news_create', ['title' => 'News', 'content' => '<p>DoT-LAN26</p>']);
+        $args = ['id' => $news['id'], 'edits' => [['oldText' => 'DoT-LAN26', 'newText' => 'DoT-LAN27']]];
+        $preview = $this->call('news_patch', $args + ['dryRun' => true]);
+        self::assertSame("- <p>DoT-LAN26</p>\n+ <p>DoT-LAN27</p>", $preview['diff']);
+        self::assertSame($preview['diff'], $this->call('news_patch', $args)['diff']);
+        $same = $this->call('news_patch', [
+            'id' => $news['id'], 'edits' => [['oldText' => 'DoT-LAN27', 'newText' => 'DoT-LAN27']], 'dryRun' => true,
+        ]);
+        self::assertSame('', $same['diff']);
+    }
+
+    public function testPatchDiffHandlesInsertionsDeletionsAndLineBreaks(): void
+    {
+        $this->initialize(4);
+        $page = $this->call('content_create', ['title' => 'Seite', 'content' => "<p>Alt\nText</p>"]);
+        $insert = $this->call('content_patch', [
+            'id' => $page['id'], 'edits' => [['oldText' => 'Alt', 'newText' => 'Alt neu']], 'dryRun' => true,
+        ]);
+        self::assertSame("- <p>Alt\n- Text</p>\n+ <p>Alt neu\n+ Text</p>", $insert['diff']);
+        $delete = $this->call('content_patch', [
+            'id' => $page['id'], 'edits' => [['oldText' => 'Alt', 'newText' => '']], 'dryRun' => true,
+        ]);
+        self::assertSame("- <p>Alt\n- Text</p>\n+ <p>\n+ Text</p>", $delete['diff']);
     }
 
     public function testUpdatesAndPatchesRejectStaleOrInvalidTimestamps(): void
@@ -172,12 +231,28 @@ class PatchAndSettingToolsTest extends McpTestCase
         self::assertSame(str_repeat('ä', 200), $items['site.title']['value']);
         self::assertTrue($items['site.title']['valueTruncated']);
         self::assertSame('string', $items['site.title']['type']);
-        self::assertFalse($items['site.title']['secret']);
+        self::assertArrayNotHasKey('secret', $items['site.title']);
         $setting = $this->call('setting_get', ['key' => 'site.title']);
         self::assertSame($value, $setting['value']);
         self::assertNotNull($setting['lastModified']);
+        self::assertArrayNotHasKey('secret', $setting);
+        self::assertArrayNotHasKey('label', $setting);
         self::assertSame('Titel der Seite', $setting['description']);
+        self::assertArrayNotHasKey('modifierId', $setting);
+        $previewText = 'SAVE THE DATE DoT-LAN 2k27 24. - 26. September 2027';
+        self::assertTrue($settings->set('site.prepage.text', $previewText));
+        $preview = $this->call('setting_get', ['key' => 'site.prepage.text']);
+        self::assertSame('site.prepage.text', $preview['key']);
+        self::assertSame('Text der Vorschau-Seite', $preview['description']);
+        self::assertSame($previewText, $preview['value']);
+        $matches = array_column($this->call('setting_list', ['query' => 'VORSCHAU-SEITE'])['items'], null, 'key');
+        self::assertArrayNotHasKey('label', $matches['site.prepage.text']);
+        self::assertSame('Text der Vorschau-Seite', $matches['site.prepage.text']['description']);
+        self::assertSame($previewText, $matches['site.prepage.text']['value']);
         self::assertSame('1', $this->call('setting_get', ['key' => 'site.registration.enabled'])['value']);
+        $all = array_column($this->call('setting_list')['items'], null, 'key');
+        self::assertSame('money', $all['lan.signup.price']['type']);
+        self::assertSame('file', $all['style.logo']['type']);
         $this->assertErrorCode('setting_get', ['key' => 'unknown'], 'not_found');
 
         $this->token = $this->createToken(3);

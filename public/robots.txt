@@ -18,6 +18,7 @@ Disallow: /media/
 Disallow: /seatmap/seat/
 Disallow: /shop/
 Disallow: /beamer
+Disallow: /mcp
 
 Sitemap: https://www.dot-lan.at/sitemap.xml
 
