@@ -61,6 +61,18 @@ class SiteTest extends DatabaseWebTestCase
         $this->assertEquals(0, $this->mock->getInvalidCalls());
     }
 
+    public function testGalleryTextSettingIsRendered(): void
+    {
+        $this->databaseTool->loadFixtures([SettingsFixture::class]);
+        self::getContainer()->get(SettingService::class)->set('lan.gallery.text', '<strong>Galerie-Konfiguration funktioniert</strong>');
+
+        $this->client->request('GET', '/gallery');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('#main', 'Galerie-Konfiguration funktioniert');
+        $this->assertSelectorExists('#main strong');
+    }
+
     public function testNavigation()
     {
         $this->databaseTool->loadFixtures([NavigationFixture::class]);

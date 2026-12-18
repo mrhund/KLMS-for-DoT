@@ -51,6 +51,24 @@ final class FaqTools extends AbstractFormTool
         ];
     }
 
+    #[McpTool(name: 'faq_create', description: 'Create a FAQ with a question and HTML answer. Priority defaults to 0 and active defaults to true.')]
+    public function create(
+        #[Schema(minLength: 1)] string $question,
+        string $answer,
+        #[Schema(minimum: 0)] int $priority = 0,
+        bool $active = true,
+    ): array {
+        $this->requireRole('ROLE_ADMIN_CONTENT', true);
+        if ('' === trim($question)) {
+            throw $this->toolError('validation_failed', 'question: The question cannot be blank.', ['fields' => ['question']]);
+        }
+        $faq = $this->service->createFaq();
+        $this->submitFaq($faq, compact('question', 'answer', 'priority', 'active'));
+        $this->service->saveFaq($faq);
+
+        return $this->details($faq);
+    }
+
     #[McpTool(name: 'faq_update', description: 'Partially update a FAQ. Omitted fields remain unchanged; priority controls order. No conflict detection is available.')]
     public function update(
         int $id,
