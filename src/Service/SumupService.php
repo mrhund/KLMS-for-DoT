@@ -15,19 +15,25 @@ class SumupService
 {
     private readonly SettingService $settingService;
     private readonly LoggerInterface $logger;
+    private readonly string $sumupApiKey;
     private readonly ?HttpClientInterface $httpClient;
 
-    public function __construct(LoggerInterface $logger, SettingService $settingService, ?HttpClientInterface $httpClient = null)
-    {
+    public function __construct(
+        LoggerInterface $logger,
+        SettingService $settingService,
+        string $sumupApiKey,
+        ?HttpClientInterface $httpClient = null
+    ) {
         $this->logger = $logger;
         $this->settingService = $settingService;
+        $this->sumupApiKey = $sumupApiKey;
         $this->httpClient = $httpClient;
     }
 
     private function init(): ?SumUp
     {
         if ($this->settingService->get('lan.signup.payment_sumupenabled') == true) {
-            $apiKey = trim((string) $this->settingService->get('lan.signup.payment_sumupapikey'));
+            $apiKey = trim($this->sumupApiKey);
             if ($apiKey === '') {
                 $this->logger->error('SumUp is enabled but no API key is configured.');
                 throw new \RuntimeException('SumUp API key is not configured.');

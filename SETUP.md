@@ -104,9 +104,9 @@ available. This is separate from `lan.signup.enabled`, which controls LAN signup
 No database schema update is required.
 
 ### SumUp payments
-To enable SumUp payments, configure `lan.signup.payment_sumupapikey` with a SumUp API key and `lan.signup.payment_sumupmerchantid` with the merchant code in the administration settings, then enable `lan.signup.payment_sumupenabled`. The merchant code is not the merchant's email address. Existing client ID and client secret settings are no longer used and are not converted automatically.
+Set `SUMUP_API_KEY` and `SUMUP_MERCHANT_CODE` in your environment (for local development, use `.env.local`), then enable `lan.signup.payment_sumupenabled` in the administration settings. The merchant code is not the merchant's email address. Existing client ID and client secret settings are no longer used and are not converted automatically.
 
-The API key is stored in the settings database and is visible to users who can manage settings. Restrict access accordingly. Verify checkout creation, payment verification and cancellation with a SumUp test account before enabling payments in production.
+Do not commit live credentials. Existing SumUp API keys and merchant codes stored in the settings database are no longer used; remove their old values from the database. Verify checkout creation, payment verification and cancellation with a SumUp test account before enabling payments in production.
 
 If creating a checkout succeeds but saving its ID fails, the checkout may still exist at SumUp. Check and reconcile it before retrying the order.
 
