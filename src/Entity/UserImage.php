@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Repository\UserImageRepository;
+use App\Validator\SafeImageFile;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\ORM\Mapping as ORM;
@@ -33,6 +34,7 @@ class UserImage
         corruptedMessage: 'Die Datei "{{ filename }}" ist kein gültiges Bild oder ist beschädigt.',
         maxSizeMessage: 'Die Datei "{{ filename }}" ist zu groß ({{ size }} {{ suffix }}). Erlaubt sind maximal {{ limit }} {{ suffix }}.'
     )]
+    #[SafeImageFile]
     private ?File $imageFile = null;
 
     #[ORM\Column(type: 'datetime', nullable: false)]

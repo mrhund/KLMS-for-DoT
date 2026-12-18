@@ -31,6 +31,7 @@ class SettingService
         'site.organisation' => [self::TB_DESCRIPTION => 'Organisationsname / Vereinsname', self::TB_TYPE => SettingType::String],
         'site.prepage.show' => [self::TB_DESCRIPTION => 'Vorschau der Seite anzeigen', self::TB_TYPE => SettingType::Bool],
         'site.prepage.text' => [self::TB_DESCRIPTION => 'Text der Vorschau-Seite', self::TB_TYPE => SettingType::HTML],
+        'site.registration.enabled' => [self::TB_DESCRIPTION => 'Account-Registrierung erlauben', self::TB_TYPE => SettingType::Bool, self::TB_DEFAULT_VALUE => true],
 
         'sponsor.enabled' => [self::TB_DESCRIPTION => 'Sponsorenbanner einschalten', self::TB_TYPE => SettingType::Bool],
         'sponsor.banner.show' => [self::TB_DESCRIPTION => 'Sponsoren-Banner anzeigen', self::TB_TYPE => SettingType::Bool],
@@ -61,8 +62,6 @@ class SettingService
         'lan.signup.discount.limit' => [self::TB_DESCRIPTION => 'Gruppenermäßigung ab x Eintritte.', self::TB_TYPE => SettingType::Integer],
         'lan.signup.payment_details' => [self::TB_DESCRIPTION => 'Bankdaten für die Zahlung von Bestellungen', self::TB_TYPE => SettingType::HTML],
         'lan.signup.payment_sumupenabled' => [self::TB_DESCRIPTION => 'SumUp-Zahlungen aktivieren', self::TB_TYPE => SettingType::Bool, self::TB_DEFAULT_VALUE => false],
-        'lan.signup.payment_sumupapikey' => [self::TB_DESCRIPTION => 'SumUp API-Key', self::TB_TYPE => SettingType::String, self::TB_DEFAULT_VALUE => ''],
-        'lan.signup.payment_sumupmerchantid' => [self::TB_DESCRIPTION => 'Merchant-Code des SumUp Accounts', self::TB_TYPE => SettingType::String, self::TB_DEFAULT_VALUE => ''],
 
         'lan.seatmap.enabled' => [self::TB_DESCRIPTION => 'Sitzplanbuchungen einschalten', self::TB_TYPE => SettingType::Bool],
         'lan.seatmap.allow_booking_for_non_paid' => [self::TB_DESCRIPTION => 'Sitzplanbuchungen für nicht bezahlte Gamer erlauben', self::TB_TYPE => SettingType::Bool],

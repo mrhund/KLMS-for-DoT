@@ -49,7 +49,11 @@ class ContentNewsToolsTest extends McpTestCase
         $this->initialize(4);
         $created = $this->call('content_create', ['title' => 'Seite', 'content' => '', 'alias' => 'belegt']);
         $this->assertToolError('content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'Ungueltig'], 'alias:');
-        $this->assertToolError('content_create', ['title' => 'Neu', 'content' => '', 'alias' => 'belegt'], 'alias:');
+        $result = $this->requestTool('content_create', ['title' => 'Neu', 'content' => '', 'alias' => ' belegt ']);
+        self::assertTrue($result['isError'] ?? false);
+        $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('alias_taken', $error['error']['code']);
+        self::assertSame(['alias'], $error['error']['details']['fields']);
         $this->assertToolError('content_update', ['id' => $created['id'], 'fields' => ['title' => null]], 'title:');
         $this->assertToolError('content_get', ['id' => $created['id'], 'alias' => 'belegt'], 'Genau eine');
         $withoutAlias = $this->call('content_create', ['title' => 'Ohne Alias', 'content' => '']);
@@ -83,7 +87,7 @@ class ContentNewsToolsTest extends McpTestCase
             'publishedTo' => '2025-01-03T12:30:00+02:00',
         ]);
         self::assertStringNotContainsString('<script>', $created['content']);
-        $expected = (new \DateTimeImmutable('2025-01-02T12:30:00+02:00'))->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+        $expected = (new \DateTimeImmutable('2025-01-02T12:30:00+02:00'))->setTimezone(new \DateTimeZone('Europe/Vienna'));
         self::assertSame($expected->format(\DateTimeInterface::ATOM), $created['publishedFrom']);
         self::assertSame(Uuid::fromInteger('3')->toString(), $created['authorId']);
         self::assertSame($created['authorId'], $created['modifierId']);
@@ -119,6 +123,77 @@ class ContentNewsToolsTest extends McpTestCase
         ], 'publishedTo:');
     }
 
+    public function testNewsVisibilityWithOpenTimeLimits(): void
+    {
+        $this->initialize(3);
+        $news = $this->call('news_create', ['title' => 'Unbegrenzt', 'content' => '']);
+        self::assertNull($news['publishedFrom']);
+        self::assertNull($news['publishedTo']);
+        self::assertTrue($news['isActive']);
+
+        $future = $this->call('news_create', ['title' => 'Später', 'content' => '', 'publishedFrom' => '2099-01-01T12:00:00Z']);
+        self::assertFalse($future['isActive']);
+        $past = $this->call('news_create', ['title' => 'Abgelaufen', 'content' => '', 'publishedTo' => '2000-01-01T12:00:00Z']);
+        self::assertFalse($past['isActive']);
+
+        $updated = $this->call('news_update', ['id' => $future['id'], 'fields' => ['publishedFrom' => null]]);
+        self::assertTrue($updated['isActive']);
+    }
+
+    public function testTimestampsUseViennaOffsetsAndSupportConflictChecks(): void
+    {
+        $originalTimezone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+        try {
+            $this->initialize(4);
+            $page = $this->call('content_create', ['title' => 'Seite', 'content' => 'Alt']);
+            $connection = static::getContainer()->get(EntityManagerInterface::class)->getConnection();
+            $connection->executeStatement(
+                'UPDATE content SET created = ?, last_modified = ? WHERE id = ?',
+                ['2025-01-02 12:00:00', '2025-07-02 12:00:00', $page['id']],
+            );
+            static::getContainer()->get(EntityManagerInterface::class)->clear();
+            $page = $this->call('content_get', ['id' => $page['id']]);
+            self::assertSame('2025-01-02T13:00:00+01:00', $page['created']);
+            self::assertSame('2025-07-02T14:00:00+02:00', $page['lastModified']);
+            self::assertSame($page['lastModified'], $this->call('content_list')[0]['lastModified']);
+            $updated = $this->call('content_update', [
+                'id' => $page['id'], 'fields' => ['title' => 'Neu'], 'expectedLastModified' => $page['lastModified'],
+            ]);
+            self::assertSame('Neu', $updated['title']);
+
+            $this->token = $this->createToken(3);
+            $news = $this->call('news_create', [
+                'title' => 'News', 'content' => 'Alt',
+                'publishedFrom' => '2025-01-02T12:00:00Z',
+                'publishedTo' => '2025-07-02T12:00:00Z',
+            ]);
+            self::assertSame('2025-01-02T13:00:00+01:00', $news['publishedFrom']);
+            self::assertSame('2025-07-02T14:00:00+02:00', $news['publishedTo']);
+            $connection->executeStatement(
+                'UPDATE news SET created = ?, last_modified = ? WHERE id = ?',
+                ['2025-01-02 12:00:00', '2025-07-02 12:00:00', $news['id']],
+            );
+            static::getContainer()->get(EntityManagerInterface::class)->clear();
+            $news = $this->call('news_get', ['id' => $news['id']]);
+            self::assertSame('2025-01-02T13:00:00+01:00', $news['created']);
+            self::assertSame('2025-07-02T14:00:00+02:00', $news['lastModified']);
+            self::assertSame($news, $this->call('news_get', ['id' => $news['id']]));
+            $list = $this->call('news_list');
+            self::assertSame($news['publishedFrom'], $list[0]['publishedFrom']);
+            self::assertSame($news['publishedTo'], $list[0]['publishedTo']);
+            $patched = $this->call('news_patch', [
+                'id' => $news['id'], 'edits' => [['oldText' => 'Alt', 'newText' => 'Neu']],
+                'expectedLastModified' => $news['lastModified'],
+            ]);
+            self::assertSame($news['publishedFrom'], $patched['publishedFrom']);
+            self::assertSame($news['publishedTo'], $patched['publishedTo']);
+            self::assertSame($news['created'], $patched['created']);
+        } finally {
+            date_default_timezone_set($originalTimezone);
+        }
+    }
+
     public function testRoleIsolation(): void
     {
         $this->initialize(3);
@@ -144,6 +219,12 @@ class ContentNewsToolsTest extends McpTestCase
         self::assertResponseIsSuccessful();
         $response = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $tools = array_column($response['result']['tools'], null, 'name');
+        self::assertStringContainsString('DoT-LAN Website (KLMS)', $tools['ping']['description']);
+        self::assertStringContainsString('alias_taken', $tools['content_create']['description']);
+        self::assertStringContainsString('both are null', $tools['news_create']['description']);
+        foreach (['content_create', 'content_update', 'content_patch', 'news_create', 'news_update', 'news_patch'] as $name) {
+            self::assertStringContainsString('rel="noopener"', $tools[$name]['description']);
+        }
         foreach (['content_list', 'content_get', 'content_create', 'content_update', 'news_list', 'news_get', 'news_create', 'news_update'] as $name) {
             self::assertArrayHasKey($name, $tools);
         }

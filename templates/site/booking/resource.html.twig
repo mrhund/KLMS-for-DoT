@@ -22,7 +22,7 @@
                 <p>{{ resource.description }}</p>
             {% endif %}
             <p class="text-muted mb-1"><small><i class="fas fa-layer-group"></i> {{ resource.unitCount }} parallel vorhanden</small></p>
-            <p class="text-muted mb-1"><small><i class="far fa-clock"></i> Slotdauer: {{ resource.slotDurationMinutes }} min</small></p>         
+            <p class="text-muted mb-1"><small><i class="far fa-clock"></i> Slotdauer: {{ resource.slotDurationMinutes }} min</small></p>
             {% if resource.bufferMinutes > 0 %}
                 <p class="text-muted mb-0"><small><i class="fas fa-stopwatch"></i> Puffer zwischen Buchungen: {{ resource.bufferMinutes }} min</small></p>
             {% endif %}

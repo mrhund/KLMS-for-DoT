@@ -24,6 +24,8 @@ services:
             string $walletWalletLogoDataUri: '%env(WALLETWALLET_LOGO_DATA_URI)%'
             string $walletWalletIconDataUri: '%env(WALLETWALLET_ICON_DATA_URI)%'
             string $walletWalletStripDataUri: '%env(WALLETWALLET_STRIP_DATA_URI)%'
+            string $sumupApiKey: '%env(SUMUP_API_KEY)%'
+            string $sumupMerchantCode: '%env(SUMUP_MERCHANT_CODE)%'
 
     #Register PSR-3 LogHandler for Sentry to resolve PSR-3 Placeholders in Reports
     Monolog\Processor\PsrLogMessageProcessor:
