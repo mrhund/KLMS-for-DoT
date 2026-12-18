@@ -3,35 +3,6 @@
 {% block title %}KLMS - Admin{% endblock %}
 {% block siteheading %}<i class="fas fa-home fa-fw"></i> Dashboard{% endblock %}
 {% block main %}
-    {% set shortcuts = [
-        {role: 'ROLE_ADMIN_NEWS', route: 'admin_news', label: 'News'},
-        {role: 'ROLE_ADMIN_CONTENT', route: 'admin_content', label: 'Content'},
-        {role: 'ROLE_ADMIN_MEDIA', route: 'admin_media', label: 'Media'},
-        {role: 'ROLE_ADMIN_CONTENT', route: 'admin_navigation', label: 'Navigation'},
-        {role: 'ROLE_ADMIN_CONTENT', route: 'admin_teamsite', label: 'Teamsite'},
-        {role: 'ROLE_ADMIN_CONTENT', route: 'admin_sponsor', label: 'Sponsor'},
-        {role: 'ROLE_ADMIN_CONTENT', route: 'admin_setting', label: 'Einstellungen'},
-        {role: 'ROLE_ADMIN_USER', route: 'admin_user', label: 'User'},
-        {role: 'ROLE_ADMIN_USER', route: 'admin_clan', label: 'Clan'},
-        {role: 'ROLE_ADMIN_PAYMENT', route: 'admin_shop', label: 'Bestellungen'},
-        {role: 'ROLE_ADMIN_PAYMENT', route: 'admin_shop_addon', label: 'Addons'},
-        {role: 'ROLE_ADMIN_PAYMENT', route: 'admin_payment', label: 'Tickets'},
-        {role: 'ROLE_ADMIN_SEATMAP', route: 'admin_seatmap', label: 'Seatmap'},
-        {role: 'ROLE_ADMIN_TOURNEY', route: 'admin_tourney', label: 'Turniere'},
-        {role: 'ROLE_ADMIN_MAIL', route: 'admin_email', label: 'E-Mail Newsletter'},
-        {role: 'ROLE_ADMIN_SUPER', route: 'admin_permission', label: 'Berechtigungen'}
-    ] %}
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 row-cols-xl-4">
-        {% for shortcut in shortcuts %}
-            {% if is_granted(shortcut.role) %}
-                <div class="col mb-3">
-                    <a class="card h-100" href="{{ path(shortcut.route) }}">
-                        <div class="card-body text-center">{{ shortcut.label }}</div>
-                    </a>
-                </div>
-            {% endif %}
-        {% endfor %}
-    </div>
     {# Community Statistics #}
     {% if is_granted('ROLE_ADMIN_USER') %}
         <h5><i class="fas fa-users fa-fw"></i> Community</h5>

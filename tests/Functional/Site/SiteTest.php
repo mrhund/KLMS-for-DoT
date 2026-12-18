@@ -17,7 +17,7 @@ class SiteTest extends DatabaseWebTestCase
         $this->client->request('GET', '/admin/');
 
         $this->assertResponseIsSuccessful();
-        $this->assertSelectorExists('a.card[href="/admin/news"]');
+        $this->assertSelectorNotExists('a.card[href="/admin/news"]');
         $this->assertSelectorTextContains('body', 'Gesamtbenutzer');
         $this->assertSelectorTextContains('body', 'Ausstehende Bestellungen');
     }
@@ -42,7 +42,7 @@ class SiteTest extends DatabaseWebTestCase
 
         self::getContainer()->get(SettingService::class)->set('community.enabled', '1');
         $this->login('user2@localhost.local');
-        $this->assertSelectorExists('#dropdownMenuCommunity');
+        $this->assertSelectorNotExists('#dropdownMenuCommunity');
         $this->assertSelectorExists('#dropdownMenuCommunityMobile');
 
         self::getContainer()->get(SettingService::class)->set('community.enabled', '0');

@@ -31,7 +31,7 @@ final class NewsTools extends AbstractFormTool
         parent::__construct($forms, $security, $router, $entityManager);
     }
 
-    #[McpTool(name: 'news_list', description: 'List news without HTML. activeOnly selects currently visible news; query searches titles. publishedAfter and publishedBefore are inclusive ISO 8601 timestamps with offset; news visibility must overlap the specified interval, with null publication bounds treated as unlimited. total counts matches before pagination.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[McpTool(name: 'news_list', description: 'List news without HTML. activeOnly selects currently visible news; query searches titles. publishedAfter and publishedBefore are inclusive ISO 8601 timestamps with offset; news visibility must overlap the specified interval. For publishedBefore, a missing publishedFrom falls back to created; a missing publishedTo is unlimited. total counts matches before pagination.', annotations: new ToolAnnotations(readOnlyHint: true))]
     public function list(
         #[Schema(minimum: 1)] int $limit = 20,
         #[Schema(minimum: 0)] int $offset = 0,
@@ -65,7 +65,7 @@ final class NewsTools extends AbstractFormTool
                 ->setParameter('after', $after->setTimezone(new \DateTimeZone(date_default_timezone_get())));
         }
         if (null !== $before) {
-            $builder->andWhere('(n.publishedFrom IS NULL OR n.publishedFrom <= :before)')
+            $builder->andWhere('COALESCE(n.publishedFrom, n.created) <= :before')
                 ->setParameter('before', $before->setTimezone(new \DateTimeZone(date_default_timezone_get())));
         }
         $count = clone $builder;
