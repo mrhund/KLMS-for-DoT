@@ -107,9 +107,54 @@ class SearchToolsTest extends McpTestCase
         self::assertSame([1, 1, 3], array_column($result['items'], 'matches'));
     }
 
+    public function testSearchRanksWordBoundariesAheadOfInternalMatches(): void
+    {
+        $this->initialize(7);
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $whole = (new Faq())->setQuestion('Event')->setAnswer('Die LAN beginnt.');
+        $prefix = (new Faq())->setQuestion('Landkarte')->setAnswer('Anfahrt');
+        $inside = (new Faq())->setQuestion('Clan')->setAnswer('Clan Plan '.str_repeat('Clan ', 20));
+        $compound = (new Faq())->setQuestion('Duschen')->setAnswer('Einzelduschen vorhanden.');
+        foreach ([$whole, $prefix, $inside, $compound] as $faq) {
+            $em->persist($faq);
+        }
+        $em->flush();
+        $result = $this->call('search', ['query' => 'LAN', 'types' => ['faq']]);
+        self::assertSame([$whole->getId(), $prefix->getId(), $inside->getId()], array_column($result['items'], 'id'));
+        self::assertSame([1, 1, 1], array_column($result['items'], 'matches'));
+        $result = $this->call('search', ['query' => 'duschen', 'types' => ['faq']]);
+        self::assertSame($compound->getId(), $result['items'][0]['id']);
+        self::assertStringContainsString('Einzelduschen', $result['items'][0]['snippet']);
+    }
+
+    public function testSearchAnchorsSnippetsAtPhraseOrLongestWord(): void
+    {
+        $this->initialize(7);
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $phrase = (new Faq())->setQuestion('Anfahrt')->setAnswer(
+            str_repeat('beim Einlass ', 25).'Ried im Innkreis '.str_repeat('danach ', 25)
+        );
+        $longest = (new Faq())->setQuestion('Hausordnung')->setAnswer(
+            'Ried '.str_repeat('beim Einlass ', 25).'Innkreis '.str_repeat('danach ', 25)
+        );
+        $em->persist($phrase);
+        $em->persist($longest);
+        $em->flush();
+        $items = array_column($this->call('search', ['query' => 'Ried im Innkreis'])['items'], null, 'id');
+        self::assertStringContainsString('Ried im Innkreis', $items[$phrase->getId()]['snippet']);
+        self::assertStringContainsString('Innkreis', $items[$longest->getId()]['snippet']);
+        self::assertSame(3, $items[$phrase->getId()]['matches']);
+        self::assertSame(3, $items[$longest->getId()]['matches']);
+    }
+
     public function testSearchRejectsInvalidSchemaArguments(): void
     {
         $this->initialize(7);
+        $result = $this->requestTool('search', ['query' => 'Duschen', 'types' => []]);
+        self::assertTrue($result['isError'] ?? false);
+        $error = json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('validation_failed', $error['error']['code']);
+        self::assertSame(['types'], $error['error']['details']['fields']);
         foreach ([
             ['query' => 'Duschen', 'types' => ['unknown']],
             ['query' => 'Duschen', 'limit' => 0],

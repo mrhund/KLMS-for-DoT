@@ -29,7 +29,7 @@ final class SearchTools extends AbstractFormTool
         parent::__construct($forms, $security, $router, $entityManager, $translator);
     }
 
-    #[McpTool(name: 'search', description: 'Search content pages, active FAQs and currently visible news. Use keywords: all words of at least two characters must match. Returns short plain-text excerpts and public URLs; use the other list tools for tournaments, bookings, sponsors and shop products.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[McpTool(name: 'search', description: 'Search content pages, active FAQs and currently visible news. All words of at least two characters must match; whole words rank above word beginnings and internal substrings. Returns short plain-text excerpts and public URLs; use the other list tools for tournaments, bookings, sponsors and shop products.', annotations: new ToolAnnotations(readOnlyHint: true))]
     public function search(
         string $query,
         #[Schema(items: ['type' => 'string', 'enum' => ['content', 'faq', 'news']])] array $types = ['content', 'faq', 'news'],
@@ -48,30 +48,36 @@ final class SearchTools extends AbstractFormTool
         if (!$words) {
             throw $this->toolError('validation_failed', 'query must contain a word of at least 2 characters.', ['fields' => ['query']]);
         }
+        if (!$types) {
+            throw $this->toolError('validation_failed', 'types must contain at least one type.', ['fields' => ['types']]);
+        }
+        $phrase = preg_replace('/\s+/u', ' ', mb_strtolower($query));
 
         $items = [];
         if (in_array('content', $types, true)) {
             foreach ($this->content->findAll() as $page) {
-                $this->addMatch($items, $words, 'content', $page->getId(), $page->getTitle() ?? '', $page->getContent() ?? '',
+                $this->addMatch($items, $words, $phrase, 'content', $page->getId(), $page->getTitle() ?? '', $page->getContent() ?? '',
                     $this->router->generate('content', ['id' => $page->getId()], UrlGeneratorInterface::ABSOLUTE_URL));
             }
         }
         if (in_array('faq', $types, true)) {
             foreach ($this->faqs->findBy(['active' => true]) as $faq) {
-                $this->addMatch($items, $words, 'faq', $faq->getId(), $faq->getQuestion(), $faq->getAnswer(),
+                $this->addMatch($items, $words, $phrase, 'faq', $faq->getId(), $faq->getQuestion(), $faq->getAnswer(),
                     $this->router->generate('faq', [], UrlGeneratorInterface::ABSOLUTE_URL));
             }
         }
         if (in_array('news', $types, true)) {
             foreach ($this->news->findActiveOrdered() as $news) {
-                $this->addMatch($items, $words, 'news', $news->getId(), $news->getTitle() ?? '', $news->getContent() ?? '',
+                $this->addMatch($items, $words, $phrase, 'news', $news->getId(), $news->getTitle() ?? '', $news->getContent() ?? '',
                     $this->router->generate('news_detail', ['id' => $news->getId()], UrlGeneratorInterface::ABSOLUTE_URL),
                     $news->activeSince()->getTimestamp());
             }
         }
 
         usort($items, fn (array $a, array $b) =>
-            $b['_titleMatch'] <=> $a['_titleMatch']
+            $b['_minQuality'] <=> $a['_minQuality']
+            ?: $b['_quality'] <=> $a['_quality']
+            ?: $b['_titleMatch'] <=> $a['_titleMatch']
             ?: $b['matches'] <=> $a['matches']
             ?: strcmp($a['type'], $b['type'])
             ?: $b['_date'] <=> $a['_date']
@@ -80,46 +86,85 @@ final class SearchTools extends AbstractFormTool
         $total = count($items);
         $items = array_slice($items, 0, $limit);
         foreach ($items as &$item) {
-            unset($item['_titleMatch'], $item['_date']);
+            unset($item['_minQuality'], $item['_quality'], $item['_titleMatch'], $item['_date']);
         }
         unset($item);
 
         return ['items' => $items, 'total' => $total];
     }
 
-    private function addMatch(array &$items, array $words, string $type, int $id, string $title, string $html, string $url, int $date = 0): void
+    private function addMatch(array &$items, array $words, string $phrase, string $type, int $id, string $title, string $html, string $url, int $date = 0): void
     {
         $text = $this->plainText($html);
         $lowerTitle = mb_strtolower($title);
         $lowerText = mb_strtolower($text);
         $matches = 0;
         $titleMatch = false;
-        $firstPosition = null;
-        $firstLength = 0;
+        $minQuality = 3;
+        $totalQuality = 0;
+        $anchorPosition = null;
+        $anchorLength = 0;
         foreach ($words as $word) {
-            $titleCount = mb_substr_count($lowerTitle, $word);
-            $textCount = mb_substr_count($lowerText, $word);
-            if (0 === $titleCount && 0 === $textCount) {
+            $titleMatches = $this->wordMatches($lowerTitle, $word);
+            $textMatches = $this->wordMatches($lowerText, $word);
+            $quality = max($titleMatches['quality'], $textMatches['quality']);
+            if (0 === $quality) {
                 return;
             }
-            $matches += $titleCount + $textCount;
-            $titleMatch = $titleMatch || $titleCount > 0;
-            $position = mb_strpos($lowerText, $word);
-            if (false !== $position && (null === $firstPosition || $position < $firstPosition)) {
-                $firstPosition = $position;
-                $firstLength = mb_strlen($word);
+            $minQuality = min($minQuality, $quality);
+            $totalQuality += $quality;
+            $titleMatch = $titleMatch || $titleMatches['quality'] === $quality;
+            $count = ($titleMatches['quality'] === $quality ? $titleMatches['count'] : 0)
+                + ($textMatches['quality'] === $quality ? $textMatches['count'] : 0);
+            $matches += 1 === $quality ? 1 : $count;
+            if (null !== $textMatches['position'] && mb_strlen($word) > $anchorLength) {
+                $anchorPosition = $textMatches['position'];
+                $anchorLength = mb_strlen($word);
             }
+        }
+        if (str_contains($phrase, ' ') && false !== ($phrasePosition = mb_strpos($lowerText, $phrase))) {
+            $anchorPosition = $phrasePosition;
+            $anchorLength = mb_strlen($phrase);
         }
         $items[] = [
             'type' => $type,
             'id' => $id,
             'title' => $title,
-            'snippet' => $this->snippet('' === $text ? $title : $text, $firstPosition ?? 0, $firstLength),
+            'snippet' => $this->snippet('' === $text ? $title : $text, $anchorPosition ?? 0, $anchorLength),
             'matches' => $matches,
             'publicUrl' => $url,
+            '_minQuality' => $minQuality,
+            '_quality' => $totalQuality,
             '_titleMatch' => $titleMatch,
             '_date' => $date,
         ];
+    }
+
+    private function wordMatches(string $text, string $word): array
+    {
+        $quality = 0;
+        $count = 0;
+        $firstPosition = null;
+        $offset = 0;
+        $length = mb_strlen($word);
+        while (false !== ($position = mb_strpos($text, $word, $offset))) {
+            $before = $position > 0 ? mb_substr($text, $position - 1, 1) : '';
+            $after = mb_substr($text, $position + $length, 1);
+            $startsWord = '' === $before || !preg_match('/^[\p{L}\p{N}\p{M}_]$/u', $before);
+            $endsWord = '' === $after || !preg_match('/^[\p{L}\p{N}\p{M}_]$/u', $after);
+            $current = !$startsWord ? 1 : ($endsWord ? 3 : 2);
+            if ($current > $quality) {
+                $quality = $current;
+                $count = 0;
+                $firstPosition = $position;
+            }
+            if ($current === $quality) {
+                ++$count;
+            }
+            $offset = $position + $length;
+        }
+
+        return ['quality' => $quality, 'count' => $count, 'position' => $firstPosition];
     }
 
     private function plainText(string $html): string
