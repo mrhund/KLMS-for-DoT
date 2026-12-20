@@ -40,6 +40,9 @@
     "sortablejs": "^1.15.6",
     "tinymce": "^8.2.1"
   },
+  "resolutions": {
+    "jquery": "^3.7.1"
+  },
   "private": true,
   "scripts": {
     "dev-server": "encore dev-server",
