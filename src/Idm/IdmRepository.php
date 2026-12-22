@@ -111,6 +111,13 @@ class IdmRepository
         return IdmPagedCollection::create($this->manager, $this->class, $query, true, false, $sort);
     }
 
+    public function findFuzzyBy(array $filter, array $sort = []): IdmPagedCollection
+    {
+        $this->checkProperties($filter, $sort);
+
+        return IdmPagedCollection::create($this->manager, $this->class, $filter, true, false, $sort);
+    }
+
     /**
      * @param int $pageSize larger values reduce the number of requests when enumerating the whole
      *                      collection (e.g. via foreach), at the cost of a bigger single response

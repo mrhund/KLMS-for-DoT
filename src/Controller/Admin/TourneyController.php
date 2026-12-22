@@ -24,9 +24,11 @@ use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[Route(path: '/tourney', name: 'tourney')]
+#[IsGranted('ROLE_ADMIN_TOURNEY')]
 class TourneyController extends AbstractController
 {
     private TourneyService $service;
