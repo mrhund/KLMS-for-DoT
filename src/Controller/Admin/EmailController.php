@@ -25,6 +25,7 @@ class EmailController extends AbstractController
 
     private const CSRF_TOKEN_DELETE = 'emailDeleteToken';
     private const CSRF_TOKEN_CANCEL = 'emailCancelToken';
+    private const CSRF_TOKEN_TEST = 'emailTestToken';
 
     private readonly LoggerInterface $logger;
     private readonly EmailService $mailService;
@@ -58,6 +59,7 @@ class EmailController extends AbstractController
             'emails' => $emails,
             'stats' => $stats,
             'csrf_token_cancel' => self::CSRF_TOKEN_CANCEL,
+            'csrf_token_test' => self::CSRF_TOKEN_TEST,
         ]);
     }
 
@@ -97,9 +99,13 @@ class EmailController extends AbstractController
         return new Response($email['html']);
     }
 
-    #[Route(path: '/test/{id}', name: '_send_testmail')]
-    public function sendTestmail(Email $template): Response
+    #[Route(path: '/test/{id}', name: '_send_testmail', methods: ['POST'])]
+    public function sendTestmail(Request $request, Email $template): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_TEST.$template->getId(), $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('The CSRF token is invalid.');
+        }
+
         $recipient = $this->getUserFromLoginUser();
         $success = $this->mailService->sendByTemplate($template, $recipient, false);
         if ($success) {
