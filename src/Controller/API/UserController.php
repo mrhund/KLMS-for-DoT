@@ -34,20 +34,17 @@ class UserController extends AbstractController
         $limit = $request->query->getInt('limit', 10);
         $page = $request->query->getInt('page', 1);
         $sort = $request->query->all('sort');
-        $isAdmin = $this->isGranted('ROLE_ADMIN');
 
         try {
-            if (!$isAdmin && array_diff(array_keys($sort), ['nickname'])) {
-                throw new InvalidArgumentException('Invalid sort parameter');
-            }
-            $lazyLoadingCollection = $isAdmin
-                ? $this->userRepo->findFuzzy($search, $sort)
-                : $this->userRepo->findFuzzyBy(['nickname' => $search], $sort);
+            $lazyLoadingCollection = $this->userRepo->findFuzzy($search, $sort);
         } catch (InvalidArgumentException) {
             return new JsonResponse(Error::withMessage('Invalid sort parameter'), Response::HTTP_BAD_REQUEST);
         }
 
         $items = $lazyLoadingCollection->getPage($page, $limit);
+
+        // Nur Admins dürfen sensible Daten (E-Mail, Vorname, Nachname) sehen
+        $isAdmin = $this->isGranted('ROLE_ADMIN');
 
         $result = [];
         $result['count'] = count($items);

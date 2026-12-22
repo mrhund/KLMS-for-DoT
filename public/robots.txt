@@ -18,9 +18,8 @@ Disallow: /media/
 Disallow: /seatmap/seat/
 Disallow: /shop/
 Disallow: /beamer
-Disallow: /mcp
 
-Sitemap: https://www.dot-lan.at/sitemap.xml
+Sitemap: https://www.lanbuddys.net/sitemap.xml
 
 # Schlechte Bots blockieren
 User-agent: AhrefsBot

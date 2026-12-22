@@ -1,6 +1,6 @@
 /**
  * Gallery Frontend JavaScript
- * Handles gallery lightbox initialization
+ * Handles gallery lightbox initialization and event filtering
  */
 import GLightbox from 'glightbox';
 import 'glightbox/dist/css/glightbox.min.css';
@@ -17,6 +17,10 @@ class GalleryManager {
         } else {
             this.initLightbox();
         }
+
+        // Make event filtering functions globally available for onclick handlers
+        window.showAllEvents = this.showAllEvents.bind(this);
+        window.showEvent = this.showEvent.bind(this);
     }
 
     /**
@@ -30,6 +34,47 @@ class GalleryManager {
             closeButton: true,
             zoomable: true,
             draggable: true
+        });
+    }
+
+    /**
+     * Show all events (remove filtering)
+     */
+    showAllEvents() {
+        document.querySelectorAll('.event-section').forEach(section => {
+            section.style.display = 'block';
+        });
+        this.setActiveButton('Alle Events');
+    }
+
+    /**
+     * Show specific event only
+     * @param {string} eventName - Name of the event to show
+     */
+    showEvent(eventName) {
+        document.querySelectorAll('.event-section').forEach(section => {
+            if (section.dataset.event === eventName) {
+                section.style.display = 'block';
+            } else {
+                section.style.display = 'none';
+            }
+        });
+        this.setActiveButton(eventName);
+    }
+
+    /**
+     * Set active state for navigation buttons
+     * @param {string} activeEvent - Name of the active event or 'Alle Events'
+     */
+    setActiveButton(activeEvent) {
+        document.querySelectorAll('.btn-group .btn').forEach(btn => {
+            btn.classList.remove('active');
+            
+            if (btn.textContent.includes('Alle Events') && activeEvent === 'Alle Events') {
+                btn.classList.add('active');
+            } else if (activeEvent !== 'Alle Events' && btn.onclick && btn.onclick.toString().includes(`'${activeEvent}'`)) {
+                btn.classList.add('active');
+            }
         });
     }
 }
