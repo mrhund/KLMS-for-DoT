@@ -32,6 +32,7 @@ class ShopController extends AbstractController
     private readonly ShopService $shopService;
     private readonly SumupService $sumupService;
     private readonly SettingService $settingService;
+    private readonly string $sumupMerchantCode;
     private readonly LoggerInterface $logger;
 
     public function __construct(
@@ -39,12 +40,14 @@ class ShopController extends AbstractController
         ShopService         $shopService,
         SumupService        $sumupService,
         SettingService      $settingService,
+        string              $sumupMerchantCode,
         LoggerInterface     $logger
     ) {
         $this->ticketService = $ticketService;
         $this->shopService = $shopService;
         $this->sumupService = $sumupService;
         $this->settingService = $settingService;
+        $this->sumupMerchantCode = $sumupMerchantCode;
         $this->logger = $logger;
     }
 
@@ -231,9 +234,7 @@ class ShopController extends AbstractController
                 $amount = $order->calculateTotal() / 100;
                 $currency = 'EUR'; // Adjust as needed
                 $checkoutRef = 'Order-' . $order->getId();
-                $merchantCode = (string) $this->settingService->get('lan.signup.payment_sumupmerchantid');
-
-                $checkoutId = $this->sumupService->createCheckout($amount, $currency, $checkoutRef, $merchantCode, $checkoutRef);
+                $checkoutId = $this->sumupService->createCheckout($amount, $currency, $checkoutRef, $this->sumupMerchantCode, $checkoutRef);
                 $this->shopService->saveCheckoutId($order, $checkoutId);
             } catch (\Exception $e) {
                 $this->logger->error('Unexpected SumUp error', ['exception' => $e]);

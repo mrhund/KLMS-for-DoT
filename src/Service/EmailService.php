@@ -22,6 +22,7 @@ use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Mime;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 
 class EmailService
@@ -82,6 +83,7 @@ class EmailService
     private readonly MessageBusInterface $messageBus;
     private readonly TicketService $ticketService;
     private readonly WalletWalletService $walletWalletService;
+    private readonly UrlGeneratorInterface $urlGenerator;
     private readonly string $appSecret;
     private array $template_cache = [];
 
@@ -93,6 +95,7 @@ class EmailService
                                 MessageBusInterface $messageBus,
                                 TicketService $ticketService,
                                 WalletWalletService $walletWalletService,
+                                UrlGeneratorInterface $urlGenerator,
                                 string $appSecret)
     {
         $this->logger = $logger;
@@ -107,6 +110,7 @@ class EmailService
         $this->messageBus = $messageBus;
         $this->ticketService = $ticketService;
         $this->walletWalletService = $walletWalletService;
+        $this->urlGenerator = $urlGenerator;
     }
 
     public function scheduleSending(Email $template): bool
@@ -234,12 +238,25 @@ class EmailService
         }
         $email = $this->renderTemplate($template, $recipient);
 
-        return (new Mime\Email())
+        $message = (new Mime\Email())
             ->from($this->senderAddress)
             ->to($recipient->getAddressObject())
             ->subject($email['subject'])
             ->html($email['html'])
             ->text($email['text']);
+
+        $unsubscribeUrl = $this->urlGenerator->generate('email_unsubscribe', [
+            'token' => $this->generateUnsubscribeToken($recipient->getUuid()),
+            'one_click' => '1',
+        ], UrlGeneratorInterface::ABSOLUTE_URL);
+        if (!str_starts_with($unsubscribeUrl, 'https://')) {
+            throw new \LogicException('The one-click unsubscribe URL must use HTTPS.');
+        }
+        $message->getHeaders()
+            ->addTextHeader('List-Unsubscribe', '<'.$unsubscribeUrl.'>')
+            ->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+
+        return $message;
     }
 
     public function getAvailableFields(?EmailRecipient $recipient): array

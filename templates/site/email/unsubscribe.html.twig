@@ -1,0 +1,13 @@
+{% extends 'site/siteBase.html.twig' %}
+
+{% block title %}Newsletter abbestellen{% endblock %}
+
+{% block main %}
+    <div class="container">
+        <h1>Newsletter abbestellen</h1>
+        <form method="post" action="{{ path('email_unsubscribe', {token: token, one_click: '1'}) }}">
+            <input type="hidden" name="List-Unsubscribe" value="One-Click">
+            <button type="submit" class="btn btn-primary">Newsletter abbestellen</button>
+        </form>
+    </div>
+{% endblock %}

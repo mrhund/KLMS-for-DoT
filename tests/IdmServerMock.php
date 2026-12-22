@@ -53,6 +53,12 @@ class IdmServerMock
         'PATCH' => [],
         'DELETE' => [],
     ];
+    private array $userPasswords = [];
+
+    public function setUserPassword(string $email, string $password): void
+    {
+        $this->userPasswords[$email] = $password;
+    }
 
     private function invalidCall(): ResponseInterface
     {
@@ -65,28 +71,15 @@ class IdmServerMock
         if (!array_key_exists($method, $this->requests)) {
             return $this->invalidCall();
         }
-        if (preg_match('/\/api\/(\w+)(\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|bulk|authorize))?(\?((\w+(\[\w+])?=[^?&#]+)(&\w+(\[\w+])?=[^?&#]+)*))?$/', $url, $matches) !== 1) {
+        if (preg_match('/\/api\/(\w+)(\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|bulk|authorize))?(\?([^#]*))?$/', $url, $matches) !== 1) {
             return $this->invalidCall();
         }
         $class = $matches[1];
         $id = $matches[3] ?? '';
         $params = $matches[5] ?? '';
         if ($params) {
-            $split = explode('&', $params);
-            $split = array_map(fn($v) => explode('=', $v, 2), $split);
-            $split = array_combine(array_column($split, 0), array_column($split, 1));
-            $params = [];
-            foreach ($split as $key => $value) {
-                if (preg_match('/^(\w+)\[(\w+)]$/', $key, $matches) === 1) {
-                    $name = $matches[1];
-                    $param = $matches[2];
-                    if (!array_key_exists($name, $params))
-                        $params[$name] = array();
-                    $params[$name][$param] = $value;
-                } else {
-                    $params[$key] = $value;
-                }
-            }
+            parse_str($params, $parsedParams);
+            $params = $parsedParams;
         } else {
             $params = [];
         }
@@ -131,6 +124,7 @@ class IdmServerMock
         foreach ($param as $key => $value) {
             $ok = match ($key) {
                 'filter' => is_array($value) || is_string($value),
+                'sort' => is_array($value),
                 'exact', 'case' => $value === 'true' || $value === 'false',
                 'page', 'limit' => is_numeric($value),
                 default => false
@@ -222,7 +216,7 @@ class IdmServerMock
             foreach ($dataset as $uuid => $user) {
                 if (is_array($filter)) {
                     foreach ($filter as $key => $value) {
-                        if (!array_key_exists($key, $user) || !$compare($value, $user[$key])) {
+                        if (!array_key_exists($key, $user) || !$compare($user[$key], $value)) {
                             continue 2;
                         }
                     }
@@ -234,6 +228,18 @@ class IdmServerMock
                     }
                 }
             }
+        }
+
+        if (!empty($param['sort'])) {
+            usort($data, static function (string $a, string $b) use ($dataset, $param): int {
+                foreach ($param['sort'] as $field => $direction) {
+                    $comparison = ($dataset[$a][$field] ?? null) <=> ($dataset[$b][$field] ?? null);
+                    if ($comparison !== 0) {
+                        return $direction === 'desc' ? -$comparison : $comparison;
+                    }
+                }
+                return 0;
+            });
         }
 
         return new MockResponse(
@@ -278,6 +284,9 @@ class IdmServerMock
             return $this->invalidCall();
         }
         $name = $body["name"];
+        if (isset($this->userPasswords[$name]) && $body['secret'] !== $this->userPasswords[$name]) {
+            return new MockResponse('', ['http_code' => 404]);
+        }
         $user = null;
         foreach ($this->users as $key => $val) {
             if ($val['email'] == $name) {

@@ -4,7 +4,12 @@
     'title' : 'Sitzplatz',
     'dialogClass' : 'modal-sm'
 } %}
-    {% block modalContentPrepend %}{{ form_start(form) }}{% endblock %}
+    {% block modalContentPrepend %}
+        <form id="seat-delete-form" method="post" action="{{ path('admin_seatmap_seat_delete', {'id': form.vars.data.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token(csrf_token_delete ~ form.vars.data.id) }}">
+        </form>
+        {{ form_start(form) }}
+    {% endblock %}
 
     {% block modalBody %}
         <div class="container-fluid">
@@ -20,8 +25,7 @@
     {% endblock %}
 
     {% block modalFooter %}
-        <a type="button" class="btn btn-sm btn-danger"
-           href="{{ path('admin_seatmap_seat_delete', {'id': form.vars.data.id}) }}">Löschen</a>
+        <button type="submit" form="seat-delete-form" class="btn btn-sm btn-danger">Löschen</button>
         <div class="flex-fill"></div>
         <button type="submit" class="btn btn-sm btn-primary">Speichern</button>
         <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Schließen</button>
