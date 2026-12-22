@@ -62,8 +62,6 @@ class SettingService
         'lan.signup.discount.limit' => [self::TB_DESCRIPTION => 'Gruppenermäßigung ab x Eintritte.', self::TB_TYPE => SettingType::Integer],
         'lan.signup.payment_details' => [self::TB_DESCRIPTION => 'Bankdaten für die Zahlung von Bestellungen', self::TB_TYPE => SettingType::HTML],
         'lan.signup.payment_sumupenabled' => [self::TB_DESCRIPTION => 'SumUp-Zahlungen aktivieren', self::TB_TYPE => SettingType::Bool, self::TB_DEFAULT_VALUE => false],
-        'lan.signup.payment_sumupapikey' => [self::TB_DESCRIPTION => 'SumUp API-Key', self::TB_TYPE => SettingType::String, self::TB_DEFAULT_VALUE => ''],
-        'lan.signup.payment_sumupmerchantid' => [self::TB_DESCRIPTION => 'Merchant-Code des SumUp Accounts', self::TB_TYPE => SettingType::String, self::TB_DEFAULT_VALUE => ''],
 
         'lan.seatmap.enabled' => [self::TB_DESCRIPTION => 'Sitzplanbuchungen einschalten', self::TB_TYPE => SettingType::Bool],
         'lan.seatmap.allow_booking_for_non_paid' => [self::TB_DESCRIPTION => 'Sitzplanbuchungen für nicht bezahlte Gamer erlauben', self::TB_TYPE => SettingType::Bool],
@@ -86,6 +84,8 @@ class SettingService
         'lan.tourney.small_final' => [self::TB_DESCRIPTION => 'Kleines Finale (Spiel um Platz 3) generieren', self::TB_TYPE => SettingType::Bool, self::TB_DEFAULT_VALUE => true],
         'lan.tourney.registration_open' => [self::TB_DESCRIPTION => 'Registrierung freigeschalten', self::TB_TYPE => SettingType::Bool],
         'lan.tourney.registration_require_checkin' => [self::TB_DESCRIPTION => 'Tourney Anmeldung nur mit check-in erlauben', self::TB_TYPE => SettingType::Bool],
+
+        'lan.gallery.text' => [self::TB_DESCRIPTION => 'Galerie Einleitungstext', self::TB_TYPE => SettingType::HTML],
 
         'style.logo' => [self::TB_DESCRIPTION => 'Logo', self::TB_TYPE => SettingType::File],
         'style.logo_full_height' => [self::TB_DESCRIPTION => 'Soll das Logo die volle Höhe des Headers einnehmen?', self::TB_TYPE => SettingType::Bool, self::TB_DEFAULT_VALUE => false],

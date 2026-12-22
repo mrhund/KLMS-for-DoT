@@ -152,6 +152,20 @@ class IdmRepositoryTest extends TestCase
         $this->assertTrue($request->paramHasValue('case', 'false'));
     }
 
+    public function testRepositoryFindFuzzyByOnlyMatchesSpecifiedField(): void
+    {
+        [$mock, $repo] = $this->createRepo(User::class);
+        $users = $repo->findFuzzyBy(['nickname' => 'SER 2']);
+
+        $this->assertCount(1, $users);
+        $this->assertSame('User 2', $users[0]->getNickname());
+        $this->assertSame(['nickname' => 'SER 2'], $mock->getLastRequest()->params['filter']);
+        $this->assertTrue($mock->getLastRequest()->paramHasValue('exact', 'false'));
+        $this->assertTrue($mock->getLastRequest()->paramHasValue('case', 'false'));
+
+        $this->assertCount(0, $repo->findFuzzyBy(['nickname' => 'Zwei']));
+    }
+
     public function testRepositoryFindOneCi()
     {
         /**

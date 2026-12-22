@@ -37,6 +37,8 @@ Es wurde von uns erweitert um:
 - **Turnier Gruppenphase** - Gruppenphase vor Single- bzw. Double Elimination Turnieren
 - **User-Map** - Anonymisierte Anzeige der Orte, woher die Personen kommen.
 - **Beamer-News** - Anzeige von News auf der LAN auf dem Beamer mittels RSS-Feed.
+- **Buchungssystem** – Ressourcen und Zeitslots verwalten; Teilnehmer:innen können verfügbare Termine buchen.
+- **MCP-Server** – Berechtigter Zugriff für MCP-Clients auf Website-Inhalte und ausgewählte Daten, darunter News, FAQs, Menüsm...
 
 ---
 
