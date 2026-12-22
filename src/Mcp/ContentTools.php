@@ -4,18 +4,13 @@ namespace App\Mcp;
 
 use App\Entity\Content;
 use App\Form\ContentType;
-use App\Repository\NavigationNodeRepository;
 use App\Service\ContentService;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\ORM\EntityManagerInterface;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Exception\ToolCallException;
-use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class ContentTools extends AbstractFormTool
 {
@@ -23,63 +18,35 @@ final class ContentTools extends AbstractFormTool
         FormFactoryInterface $forms,
         Security $security,
         UrlGeneratorInterface $router,
-        private readonly EntityManagerInterface $entityManager,
-        TranslatorInterface $translator,
         private readonly ContentService $service,
-        private readonly NavigationNodeRepository $navigationNodes,
     ) {
-        parent::__construct($forms, $security, $router, $entityManager, $translator);
+        parent::__construct($forms, $security, $router);
     }
 
-    #[McpTool(name: 'content_list', description: 'List content pages. includeContent adds HTML; by default all pages are returned, limit and offset enable pagination. inMenu indicates a structured navigation link, not public accessibility.', annotations: new ToolAnnotations(readOnlyHint: true))]
-    public function list(#[Schema(minimum: 1)] ?int $limit = null, #[Schema(minimum: 0)] int $offset = 0, bool $includeContent = false): array
+    #[McpTool(name: 'content_list', description: 'List content pages without their HTML body.')]
+    public function list(): array
     {
         $this->requireRole('ROLE_ADMIN_CONTENT');
-        $pages = array_values($this->service->getAll());
-        usort($pages, fn (Content $a, Content $b) => $a->getId() <=> $b->getId());
-        $total = count($pages);
-        $pages = array_slice($pages, $offset, $limit);
-        $inMenu = [];
-        foreach ($this->navigationNodes->findAllContent() as $node) {
-            if (null !== $node->getContent()) {
-                $inMenu[$node->getContent()->getId()] = true;
-            }
-        }
 
-        return [
-            'items' => array_map(function (Content $content) use ($inMenu, $includeContent): array {
-                $item = $this->summary($content) + [
-                    'created' => $this->formatTimestamp($content->getCreated()),
-                    'inMenu' => isset($inMenu[$content->getId()]),
-                ];
-                if ($includeContent) {
-                    $item['content'] = $content->getContent();
-                }
-
-                return $item;
-            }, $pages),
-            'total' => $total,
-            'limit' => $limit,
-            'offset' => $offset,
-        ];
+        return array_map(fn (Content $content) => $this->summary($content), array_values($this->service->getAll()));
     }
 
-    #[McpTool(name: 'content_get', description: 'Get a content page including HTML by exactly one of id or alias.', annotations: new ToolAnnotations(readOnlyHint: true))]
+    #[McpTool(name: 'content_get', description: 'Get a content page including HTML by exactly one of id or alias.')]
     public function get(?int $id = null, ?string $alias = null): array
     {
         $this->requireRole('ROLE_ADMIN_CONTENT');
         if ((null === $id) === (null === $alias)) {
-            throw $this->toolError('validation_failed', 'Provide exactly one of id or alias.', ['fields' => ['id', 'alias']]);
+            throw new ToolCallException('Genau eine ID oder ein Alias muss angegeben werden.');
         }
         $content = null !== $id ? $this->service->getById($id) : $this->service->getByAlias($alias);
         if (null === $content) {
-            throw $this->toolError('not_found', 'Content not found.');
+            throw new ToolCallException('Content nicht gefunden.');
         }
 
         return $this->details($content);
     }
 
-    #[McpTool(name: 'content_create', description: 'Create a content page. Alias is optional, unique, up to 255 characters, and uses only lowercase ASCII letters a-z and hyphens; an existing alias returns alias_taken. Content is HTML and may contain scripts. Suggested style: Bootstrap classes such as mb-5 and btn btn-primary, centered h1 and h4 section headings; external links opening in a new tab should use target="_blank" rel="noopener".')]
+    #[McpTool(name: 'content_create', description: 'Create a content page. The content is HTML and may contain scripts.')]
     public function create(
         #[Schema(minLength: 1, maxLength: 255)] string $title,
         string $content,
@@ -88,13 +55,13 @@ final class ContentTools extends AbstractFormTool
     ): array {
         $this->requireRole('ROLE_ADMIN_CONTENT');
         $entity = new Content();
-        $this->submitContent($entity, compact('title', 'content', 'description', 'alias'));
-        $this->saveContent($entity);
+        $this->submit(ContentType::class, $entity, compact('title', 'content', 'description', 'alias'));
+        $this->service->save($entity);
 
         return $this->details($entity);
     }
 
-    #[McpTool(name: 'content_update', description: 'Partially update a content page. Omitted fields stay unchanged; null clears a field (title cannot be cleared). A duplicate alias returns alias_taken. Content is HTML and may contain scripts. Suggested style: Bootstrap classes such as mb-5 and btn btn-primary, centered h1 and h4 section headings; external links opening in a new tab should use target="_blank" rel="noopener". expectedLastModified optionally checks for changes at second precision.')]
+    #[McpTool(name: 'content_update', description: 'Partially update a content page. Omitted fields stay unchanged; null clears a field (title cannot be cleared). Content is HTML and may contain scripts.')]
     public function update(
         int $id,
         #[Schema(type: 'object', properties: [
@@ -103,98 +70,16 @@ final class ContentTools extends AbstractFormTool
             'description' => ['type' => ['string', 'null'], 'maxLength' => 255],
             'alias' => ['type' => ['string', 'null'], 'maxLength' => 255],
         ], additionalProperties: false)] array $fields,
-        ?string $expectedLastModified = null,
     ): array {
         $this->requireRole('ROLE_ADMIN_CONTENT');
         $entity = $this->service->getById($id);
         if (null === $entity) {
-            throw $this->toolError('not_found', 'Content not found.');
+            throw new ToolCallException('Content nicht gefunden.');
         }
-        $write = function () use ($entity, $fields): array {
-            $this->submitContent($entity, $fields);
-            $this->saveContent($entity);
+        $this->submit(ContentType::class, $entity, $fields);
+        $this->service->save($entity);
 
-            return $this->details($entity);
-        };
-
-        return null === $expectedLastModified ? $write() : $this->guardedWrite($entity, $expectedLastModified, $write);
-    }
-
-    #[McpTool(name: 'content_patch', description: 'Replace exact HTML text in order. Each oldText must occur exactly once; all edits are atomic. Use dryRun to preview the actual processed HTML diff. Suggested style: Bootstrap classes such as mb-5 and btn btn-primary, centered h1 and h4 section headings; external links opening in a new tab should use target="_blank" rel="noopener". Content may contain scripts.')]
-    public function patch(
-        #[Schema(minItems: 1, maxItems: 50, items: [
-            'type' => 'object',
-            'properties' => ['oldText' => ['type' => 'string', 'minLength' => 1], 'newText' => ['type' => 'string']],
-            'required' => ['oldText', 'newText'],
-            'additionalProperties' => false,
-        ])] array $edits,
-        ?int $id = null,
-        ?string $alias = null,
-        ?string $expectedLastModified = null,
-        bool $dryRun = false,
-    ): array {
-        $this->requireRole('ROLE_ADMIN_CONTENT', true);
-        if ((null === $id) === (null === $alias)) {
-            throw $this->toolError('validation_failed', 'Provide exactly one of id or alias.', ['fields' => ['id', 'alias']]);
-        }
-        $entity = null !== $id ? $this->service->getById($id) : $this->service->getByAlias($alias);
-        if (null === $entity) {
-            throw $this->toolError('not_found', 'Content not found.');
-        }
-
-        return $this->guardedWrite($entity, $expectedLastModified, function () use ($entity, $edits, $dryRun): array {
-            $before = $entity->getContent() ?? '';
-            $html = $this->applyEdits($before, $edits);
-            $modifierId = $entity->getModifierId();
-            try {
-                $this->submitPatchedHtml(ContentType::class, $entity, $html);
-                $diff = $this->htmlDiff($before, $entity->getContent() ?? '');
-            } finally {
-                if ($dryRun) {
-                    $entity->setContent($before);
-                    $entity->setModifierId($modifierId);
-                }
-            }
-            if (!$dryRun) {
-                $this->service->save($entity);
-            }
-
-            $details = $this->details($entity);
-            unset($details['content']);
-            return $details + [
-                'editsApplied' => count($edits),
-                'dryRun' => $dryRun,
-                'diff' => $diff,
-            ];
-        });
-    }
-
-    private function submitContent(Content $entity, array $fields): void
-    {
-        try {
-            $this->submit(ContentType::class, $entity, $fields);
-        } catch (ToolCallException $e) {
-            $existing = null === $entity->getAlias() ? null : $this->service->getByAlias($entity->getAlias());
-            if (null !== $existing && $existing->getId() !== $entity->getId()) {
-                throw $this->toolError('alias_taken', 'alias: This alias is already in use.', ['fields' => ['alias']]);
-            }
-            throw $e;
-        }
-    }
-
-    private function saveContent(Content $entity): void
-    {
-        try {
-            $this->service->save($entity);
-        } catch (UniqueConstraintViolationException $e) {
-            if (null !== $entity->getAlias() && $this->entityManager->getConnection()->fetchOne(
-                'SELECT 1 FROM content WHERE alias = ? AND id <> ?',
-                [$entity->getAlias(), $entity->getId() ?? 0],
-            )) {
-                throw $this->toolError('alias_taken', 'alias: This alias is already in use.', ['fields' => ['alias']]);
-            }
-            throw $e;
-        }
+        return $this->details($entity);
     }
 
     private function summary(Content $content): array
@@ -204,7 +89,7 @@ final class ContentTools extends AbstractFormTool
             'title' => $content->getTitle(),
             'alias' => $content->getAlias(),
             'description' => $content->getDescription(),
-            'lastModified' => $this->formatTimestamp($content->getLastModified()),
+            'lastModified' => $content->getLastModified()?->format(\DateTimeInterface::ATOM),
         ];
     }
 

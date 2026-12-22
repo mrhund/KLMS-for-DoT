@@ -27,8 +27,6 @@ use Symfony\Component\Validator\Constraints\Positive;
 #[Route(path: '/seatmap', name: 'seatmap')]
 class SeatmapController extends AbstractController
 {
-    private const CSRF_TOKEN_DELETE = 'seatDeleteToken';
-
     private readonly EntityManagerInterface $em;
     private readonly SeatmapService $seatmapService;
     private readonly TicketService $ticketService;
@@ -94,7 +92,6 @@ class SeatmapController extends AbstractController
         return $this->render('admin/seatmap/seat.html.twig', [
             'form' => $form->createView(),
             'user' => $seatUser,
-            'csrf_token_delete' => self::CSRF_TOKEN_DELETE,
         ]);
     }
 
@@ -115,13 +112,9 @@ class SeatmapController extends AbstractController
         return new JsonResponse(json_encode(false, JSON_THROW_ON_ERROR), Response::HTTP_OK, [], true);
     }
 
-    #[Route(path: '/seat/delete/{id}', name: '_seat_delete', methods: ['POST'])]
-    public function deleteSeat(Request $request, Seat $seat): Response
+    #[Route(path: '/seat/delete/{id}', name: '_seat_delete', methods: ['GET'])]
+    public function deleteSeat(Seat $seat): Response
     {
-        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_DELETE.$seat->getId(), $request->request->get('_token'))) {
-            throw $this->createAccessDeniedException('The CSRF token is invalid.');
-        }
-
         $this->em->remove($seat);
         $this->em->flush();
 

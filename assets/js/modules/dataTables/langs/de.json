@@ -1,7 +1,7 @@
 {
     "sEmptyTable": "Keine Daten in der Tabelle vorhanden",
     "sInfo": "_START_ bis _END_ von _TOTAL_ Einträgen",
-    "sInfoEmpty": "0 Einträge",
+    "sInfoEmpty": "Keine Daten vorhanden",
     "sInfoFiltered": "(gefiltert von _MAX_ Einträgen)",
     "sInfoPostFix": "",
     "sInfoThousands": ".",

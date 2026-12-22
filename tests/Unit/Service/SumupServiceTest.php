@@ -139,13 +139,14 @@ class SumupServiceTest extends TestCase
     private function service(bool $enabled = true, string $apiKey = 'test-api-key', ?LoggerInterface $logger = null): SumupService
     {
         $settings = $this->createStub(SettingService::class);
-        $settings->method('get')->willReturnCallback(static function (string $key) use ($enabled) {
+        $settings->method('get')->willReturnCallback(static function (string $key) use ($enabled, $apiKey) {
             return match ($key) {
                 'lan.signup.payment_sumupenabled' => $enabled,
+                'lan.signup.payment_sumupapikey' => $apiKey,
                 default => throw new \LogicException('Unexpected setting: ' . $key),
             };
         });
 
-        return new SumupService($logger ?? new NullLogger(), $settings, $apiKey, $this->httpClient);
+        return new SumupService($logger ?? new NullLogger(), $settings, $this->httpClient);
     }
 }

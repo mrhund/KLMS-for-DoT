@@ -9,10 +9,7 @@
             <h1 class="text-center">
                 Galerie
             </h1>
-            {% set galleryText = settings.get('lan.gallery.text') %}
-            {% if galleryText is not empty %}
-                <div>{{ galleryText|raw }}</div>
-            {% endif %}
+            <p>Taucht ein in die Highlights vergangener Events! Hier findet ihr eine kleine Auswahl an Bildern, die die Atmosphäre, die Begeisterung und die besten Momente der DoT-LANs einfangen. Lasst euch inspirieren und freut euch auf das nächste Event!</p>
             
             {% if eventsWithImages is empty %}
                 <div class="alert alert-info">
@@ -20,9 +17,27 @@
                     Noch keine Bilder in der Galerie vorhanden.
                 </div>
             {% else %}
+                {# Event Navigation #}
+                <div class="mb-4">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="btn-group flex-wrap" role="group" aria-label="Event Navigation">
+                                <button type="button" class="btn btn-outline-primary active" onclick="showAllEvents()">
+                                    Alle Events
+                                </button>
+                                {% for eventName, data in eventsWithImages %}
+                                    <button type="button" class="btn btn-outline-primary" onclick="showEvent('{{ eventName }}')" title="{{ eventName }}">
+                                        {{ eventName|length > 20 ? eventName|slice(0, 17) ~ '...' : eventName }}
+                                    </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {# Images by Event #}
                 {% for eventName, data in eventsWithImages %}
-                    <div class="event-section">
+                    <div class="event-section" data-event="{{ eventName }}">
                         <div class="d-flex justify-content-between align-items-center mb-4">
                             <h2 class="h3 mb-0">
                                 <i class="fas fa-calendar-alt me-2"></i>

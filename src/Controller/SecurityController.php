@@ -10,7 +10,6 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
-use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
@@ -63,8 +62,6 @@ class SecurityController extends AbstractController
                 return "E-Mail-Addresse nicht bestätigt. <a href=\"{$url}\">Bestätigung erneut anfordern.</a>";
             case $error instanceof InvalidCsrfTokenException:
                 return 'Es ist ein Fehler aufgetreten. Bitte Seite neu laden.';
-            case $error instanceof TooManyLoginAttemptsAuthenticationException:
-                return 'Zu viele Anmeldeversuche. Bitte später erneut versuchen.';
             default:
                 return 'Es ist ein unbekannter Fehler aufgetreten.';
         }

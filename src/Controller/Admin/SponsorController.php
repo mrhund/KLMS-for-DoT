@@ -19,7 +19,6 @@ class SponsorController extends AbstractController
 {
     private const CSRF_TOKEN_DELETE = 'sponsorDeleteToken';
     private const CSRF_TOKEN_ACTIVATE = 'sponsorActivateToken';
-    private const CSRF_TOKEN_TOGGLE = 'sponsorToggleToken';
 
     private readonly SponsorService $sponsorService;
 
@@ -36,7 +35,6 @@ class SponsorController extends AbstractController
         return $this->render('admin/sponsor/index.html.twig', [
             'sponsors' => $sponsors,
             'csrf_token_activate' => self::CSRF_TOKEN_ACTIVATE,
-            'csrf_token_toggle' => self::CSRF_TOKEN_TOGGLE,
         ]);
     }
 
@@ -141,15 +139,11 @@ class SponsorController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/toggleVisibility/{id}', name: '_toggleVisibility', methods: ['POST'])]
+    #[Route(path: '/toggleVisibility/{id}', name: '_toggleVisibility')]
     public function toggleVisibility(Request $request, Sponsor $sponsor): Response
     {
         if (!$this->sponsorService->active()) {
             throw $this->createNotFoundException();
-        }
-
-        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_TOGGLE.$sponsor->getId(), $request->request->get('_token'))) {
-            throw $this->createAccessDeniedException('The CSRF token is invalid.');
         }
 
         $sponsor->setIsVisible(!$sponsor->isVisible());
