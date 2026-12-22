@@ -69,16 +69,20 @@ class UserController extends AbstractController
         $search = $request->query->get('q', '');
         $page = $request->query->getInt('page', 1);
         $page = max($page, 1);
+        $isAdmin = $this->isGranted('ROLE_ADMIN');
 
         if ($this->settingService->get('community.all', false)) {
-            $collection = $this->userRepo->findFuzzy($search);
+            $collection = $isAdmin
+                ? $this->userRepo->findFuzzy($search)
+                : $this->userRepo->findFuzzyBy(['nickname' => $search]);
             $users = $collection->getPage($page, self::SHOW_LIMIT);
             $count = $collection->count();
         } else {
             $uuids = $this->ticketService->queryUserUuids(TicketState::REDEEMED);
             $users = $this->userRepo->findById($uuids);
-            if (!empty($search)) {
-                $users = array_filter($users, fn (User $u) => stripos($u->getNickname(), (string) $search) !== false || stripos($u->getFirstname(), (string) $search) !== false);
+            if ($search !== '') {
+                $users = array_filter($users, fn (User $u) => stripos($u->getNickname() ?? '', $search) !== false
+                    || ($isAdmin && stripos($u->getFirstname() ?? '', $search) !== false));
             }
             usort($users, fn (User $a, User $b) => $a->getNickname() <=> $b->getNickname());
             $count = count($users);

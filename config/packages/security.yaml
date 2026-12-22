@@ -26,11 +26,14 @@ security:
             provider: app_user_provider
             custom_authenticator:
                 - App\Security\LoginFormAuthenticator
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
             logout:
                 path: '/logout'
             remember_me:
                 secret: '%kernel.secret%'
-                lifetime: 29030400 # 1 month in seconds
+                lifetime: 2592000 # 30 days in seconds
                 path: /
                 samesite: strict
                 secure: true
