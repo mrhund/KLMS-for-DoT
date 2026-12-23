@@ -58,13 +58,14 @@ class NewsController extends AbstractController
         $news = $this->newsService->get(0, $cnt);
         $total = $this->newsService->count();
         $this->userService->preloadUsers(array_map(fn (News $news) => $news->getAuthorId(), $news));
+        $isHomepage = $request->attributes->get('_route') === 'index';
 
         return $this->render('site/news/index.html.twig', [
             'news' => $news,
             'news_total_cnt' => $total,
-            'metaTitle' => $this->settings->get('site.title').' - News',
-            'metaDescription' => $this->settings->get('site.news.meta_description'),
-            'canonicalUrl' => $this->generateUrl('news', [], RouterInterface::ABSOLUTE_URL),
+            'metaTitle' => $isHomepage ? $this->settings->get('site.title') : $this->settings->get('site.title').' - News',
+            'metaDescription' => $isHomepage ? $this->settings->get('site.about') : $this->settings->get('site.news.meta_description'),
+            'canonicalUrl' => $this->generateUrl('index', [], RouterInterface::ABSOLUTE_URL),
         ]);
     }
 
