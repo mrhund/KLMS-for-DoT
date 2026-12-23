@@ -2,6 +2,17 @@
 
 {% block title %}Registrieren{% endblock %}
 
+{% block stylesheets %}
+    {{ parent() }}
+    {% if form.recaptcha is defined %}
+        <style>
+            .grecaptcha-badge {
+                visibility: hidden;
+            }
+        </style>
+    {% endif %}
+{% endblock %}
+
 {% block main %}
     {% embed "site/components/cards/skeletons/cardProfileRound.html.twig"  with {'cardSymbol': 'fas fa-user-plus'} %}
         {% block cardBody %}
@@ -27,6 +38,9 @@
             <p class="small">Informationen zur Verarbeitung deiner Daten findest du in unserer
                 <a href="{{ path('content_slug', {slug: 'privacy'}) }}">Datenschutzerkl&auml;rung</a>.
             </p>
+            {% if form.recaptcha is defined %}
+                <p class="small">Dieses Formular wird von reCAPTCHA geschützt.</p>
+            {% endif %}
             <div class="float-right">
                 <button type="submit" class="btn btn-primary">Registrieren</button>
             </div>
