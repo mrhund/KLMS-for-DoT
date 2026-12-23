@@ -57,6 +57,30 @@ SITE_BASE_SCHEME=https
 SITE_BASE_HOST=<your_url>:<your_port>
 ```
 
+### Google Tag Manager
+
+Google Tag Manager is disabled by default and is only rendered in the Symfony
+`prod` environment. To enable it, create a directory outside the repository,
+release directories and web root, for example `/var/www/dot-lan-gtm`, readable by the
+web server and deployment user. Place the Google-provided head snippet in
+`head.html.twig` and the body/noscript snippet in `body.html.twig` there. These
+are trusted Twig templates and must only be writable by trusted administrators.
+Do not commit either snippet.
+
+Set the following in the production server's `.env.local` or environment:
+
+```dotenv
+GTM_ENABLED=1
+GTM_TEMPLATE_DIR=/var/www/dot-lan-gtm
+```
+
+Clear the production cache after configuration or snippet changes using
+`APP_ENV=prod APP_DEBUG=0 php bin/console cache:clear`. Keep the external
+directory across deployments. Both files are required when enabled; a missing
+file causes an error rather than silently omitting tracking. Configure an
+appropriate consent mechanism before enabling any tags that require consent:
+this integration does not implement one.
+
 There are two optional config steps to enable email sending and/or Recaptcha protection for your registration page. 
 ```
 MAILER_DSN=smtp://<user>:<passwd>@<mailserver>:587
