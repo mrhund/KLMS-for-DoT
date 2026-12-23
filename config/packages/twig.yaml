@@ -11,9 +11,11 @@ twig:
         settings: '@App\Service\SettingService'
         sponsor: '@App\Service\SponsorService'
         stats: '@App\Service\StatisticService'
+        gtm_enabled: '%env(bool:GTM_ENABLED)%'
     paths:
         '%kernel.project_dir%/assets/images': images
         '%kernel.project_dir%/assets/css': styles
+        '%env(resolve:GTM_TEMPLATE_DIR)%': gtm
 
 when@test:
     twig:
