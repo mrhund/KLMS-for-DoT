@@ -3,8 +3,11 @@
 namespace App\Tests\Functional\Site;
 
 use App\DataFixtures\NewsFixtures;
+use App\Entity\News;
 use App\Form\NewsType;
+use App\Service\SettingService;
 use App\Tests\Functional\DatabaseWebTestCase;
+use Doctrine\ORM\EntityManagerInterface;
 
 class NewsControllerTest extends DatabaseWebTestCase
 {
@@ -55,5 +58,43 @@ class NewsControllerTest extends DatabaseWebTestCase
         $this->assertStringContainsString('mehr', $div_news->text());
         $this->assertNotEmpty($div_news->filter('p'));
         $this->assertGreaterThan(10, strlen($div_news->filter('p')->eq(0)->text()));
+    }
+
+    public function testNewsPagesRenderSeoMetadata(): void
+    {
+        $this->databaseTool->loadFixtures([NewsFixtures::class]);
+
+        $settings = static::getContainer()->get(SettingService::class);
+        $this->assertTrue($settings->set('site.about', 'Allgemeine Beschreibung'));
+
+        $crawler = $this->client->request('GET', '/news');
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame('Allgemeine Beschreibung', $crawler->filter('meta[name="description"]')->attr('content'));
+
+        $this->assertTrue($settings->set('site.news.meta_description', 'Nachrichten unserer LAN'));
+        $crawler = $this->client->request('GET', '/news');
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame('Nachrichten unserer LAN', $crawler->filter('meta[name="description"]')->attr('content'));
+        $this->assertSame('Nachrichten unserer LAN', $crawler->filter('meta[property="og:description"]')->attr('content'));
+        $this->assertSame('Nachrichten unserer LAN', $crawler->filter('meta[name="twitter:description"]')->attr('content'));
+        $this->assertSame('website', $crawler->filter('meta[property="og:type"]')->attr('content'));
+        $this->assertSame('/news', parse_url($crawler->filter('link[rel="canonical"]')->attr('href'), PHP_URL_PATH));
+
+        $this->assertTrue($settings->set('site.news.meta_description', ''));
+        $crawler = $this->client->request('GET', '/news');
+        $this->assertSame('Allgemeine Beschreibung', $crawler->filter('meta[name="description"]')->attr('content'));
+
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $news = $entityManager->getRepository(News::class)->findOneBy(['title' => 'Schnitzel']);
+        $this->assertNotNull($news);
+        $news->setContent('<p><strong>Erster Absatz</strong> &amp; Vorschau.</p><p>Zweiter Absatz.</p>');
+        $entityManager->flush();
+
+        $crawler = $this->client->request('GET', '/news/'.$news->getId());
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame(trim($crawler->filter('title')->text()), $crawler->filter('meta[property="og:title"]')->attr('content'));
+        $this->assertSame('Erster Absatz & Vorschau.', $crawler->filter('meta[name="description"]')->attr('content'));
+        $this->assertSame('article', $crawler->filter('meta[property="og:type"]')->attr('content'));
+        $this->assertSame('/news/'.$news->getId(), parse_url($crawler->filter('link[rel="canonical"]')->attr('href'), PHP_URL_PATH));
     }
 }

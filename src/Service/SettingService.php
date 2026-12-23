@@ -28,6 +28,7 @@ class SettingService
         'site.subtitle-2.show' => [self::TB_DESCRIPTION => 'Untertitel Nr. 2 der Seite anzeigen', self::TB_TYPE => SettingType::Bool],
         'site.about' => [self::TB_DESCRIPTION => 'Über uns, Homepage links unten und Meta-Description für SEO', self::TB_TYPE => SettingType::HTML],
         'site.keywords' => [self::TB_DESCRIPTION => 'SEO Keywords (kommagetrennt)', self::TB_TYPE => SettingType::String],
+        'site.news.meta_description' => [self::TB_DESCRIPTION => 'SEO-Beschreibung der News-Übersicht (leer: allgemeine Seitenbeschreibung)', self::TB_TYPE => SettingType::String],
         'site.organisation' => [self::TB_DESCRIPTION => 'Organisationsname / Vereinsname', self::TB_TYPE => SettingType::String],
         'site.prepage.show' => [self::TB_DESCRIPTION => 'Vorschau der Seite anzeigen', self::TB_TYPE => SettingType::Bool],
         'site.prepage.text' => [self::TB_DESCRIPTION => 'Text der Vorschau-Seite', self::TB_TYPE => SettingType::HTML],
