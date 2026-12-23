@@ -66,6 +66,7 @@ class NewsControllerTest extends DatabaseWebTestCase
 
         $settings = static::getContainer()->get(SettingService::class);
         $this->assertTrue($settings->set('site.about', 'Allgemeine Beschreibung'));
+        $this->assertTrue($settings->set('site.title', 'Unsere LAN'));
 
         $crawler = $this->client->request('GET', '/news');
         $this->assertResponseStatusCodeSame(200);
@@ -78,7 +79,17 @@ class NewsControllerTest extends DatabaseWebTestCase
         $this->assertSame('Nachrichten unserer LAN', $crawler->filter('meta[property="og:description"]')->attr('content'));
         $this->assertSame('Nachrichten unserer LAN', $crawler->filter('meta[name="twitter:description"]')->attr('content'));
         $this->assertSame('website', $crawler->filter('meta[property="og:type"]')->attr('content'));
-        $this->assertSame('/news', parse_url($crawler->filter('link[rel="canonical"]')->attr('href'), PHP_URL_PATH));
+        $this->assertSame('/', parse_url($crawler->filter('link[rel="canonical"]')->attr('href'), PHP_URL_PATH));
+
+        $crawler = $this->client->request('GET', '/?cnt=8');
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame('Allgemeine Beschreibung', $crawler->filter('meta[name="description"]')->attr('content'));
+        $this->assertSame('Allgemeine Beschreibung', $crawler->filter('meta[property="og:description"]')->attr('content'));
+        $this->assertSame('Allgemeine Beschreibung', $crawler->filter('meta[name="twitter:description"]')->attr('content'));
+        $this->assertSame('Unsere LAN', $crawler->filter('meta[property="og:title"]')->attr('content'));
+        $this->assertSame('Unsere LAN', $crawler->filter('meta[name="twitter:title"]')->attr('content'));
+        $this->assertSame('http://localhost/', $crawler->filter('link[rel="canonical"]')->attr('href'));
+        $this->assertSame('http://localhost/', $crawler->filter('meta[property="og:url"]')->attr('content'));
 
         $this->assertTrue($settings->set('site.news.meta_description', ''));
         $crawler = $this->client->request('GET', '/news');
